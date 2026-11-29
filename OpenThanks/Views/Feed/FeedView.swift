@@ -279,6 +279,9 @@ struct FeedView: View {
                     onRequestCalendarConnect: {
                         payItForwardDidThank = true
                         showPostAcceptCalendarConnect = true
+                    },
+                    onStartSixFor2026: {
+                        payItForwardDidThank = true
                     }
                 )
                 .syncAppAppearance()

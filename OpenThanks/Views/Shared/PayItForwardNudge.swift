@@ -324,7 +324,10 @@ struct PayItForwardSheet: View {
     var analyticsSource: String
     var onChoose: (PostAcceptChoice) -> Void
     var onRequestCalendarConnect: (() -> Void)? = nil
+    /// Marks the sheet as engaged so closing it for compose is not a dismiss.
+    var onStartSixFor2026: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
+    @State private var campaign = CampaignService.shared
     @State private var detentHeight: CGFloat = 420
 
     var body: some View {
@@ -335,40 +338,20 @@ struct PayItForwardSheet: View {
                 .padding(.top, 10)
 
             ScrollView {
-                PayItForwardNudgeCard(
-                    fromName: fromName,
-                    senderProfile: senderProfile,
-                    senderEmail: senderEmail,
-                    acceptedMessage: acceptedMessage,
-                    onChoose: { choice in
-                        // Tell the host this was a tap before `dismiss()` flips the
-                        // presentation binding, so that path is not counted as a dismiss.
-                        onChoose(choice)
-                        // Remind-tonight stays on the sheet briefly so they see "Reminder set".
-                        if choice.path != .remindTonight {
-                            dismiss()
-                        } else {
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
-                                dismiss()
+                VStack(spacing: 14) {
+                    if campaign.isSixFor2026WindowActive {
+                        SixFor2026PayItForwardCard(action: startSixFor2026)
+                            .onAppear {
+                                guard let prompt = campaign.promptForUI() else { return }
+                                Analytics.campaignPromptShown(
+                                    campaign: CampaignFeed.sixFor2026ID,
+                                    day: prompt.day
+                                )
                             }
-                        }
-                    },
-                    onDismiss: {
-                        dismiss()
-                    },
-                    onRequestCalendarConnect: onRequestCalendarConnect.map { action in
-                        {
-                            dismiss()
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                                action()
-                            }
-                        }
-                    },
-                    analyticsParentId: parentGratitudeId,
-                    analyticsSurface: analyticsSurface,
-                    analyticsSource: analyticsSource
-                )
-                .padding(.horizontal, 20)
+                    }
+                    payItForwardCard
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 520)
 
@@ -396,6 +379,109 @@ struct PayItForwardSheet: View {
         }
         .presentationDetents([.height(max(detentHeight, 360)), .large])
         .presentationDragIndicator(.hidden)
+        .task { await campaign.refresh() }
+    }
+
+    private var payItForwardCard: some View {
+        PayItForwardNudgeCard(
+            fromName: fromName,
+            senderProfile: senderProfile,
+            senderEmail: senderEmail,
+            acceptedMessage: acceptedMessage,
+            onChoose: { choice in
+                // Tell the host this was a tap before `dismiss()` flips the
+                // presentation binding, so that path is not counted as a dismiss.
+                onChoose(choice)
+                // Remind-tonight stays on the sheet briefly so they see "Reminder set".
+                if choice.path != .remindTonight {
+                    dismiss()
+                } else {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.85) {
+                        dismiss()
+                    }
+                }
+            },
+            onDismiss: {
+                dismiss()
+            },
+            onRequestCalendarConnect: onRequestCalendarConnect.map { action in
+                {
+                    dismiss()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                        action()
+                    }
+                }
+            },
+            analyticsParentId: parentGratitudeId,
+            analyticsSurface: analyticsSurface,
+            analyticsSource: analyticsSource
+        )
+        .padding(.horizontal, 20)
+    }
+
+    /// Opens compose for six-for-2026 after the sheet finishes dismissing.
+    private func startSixFor2026() {
+        onStartSixFor2026?()
+        let prompt = campaign.promptForUI()
+        let feedIsSix = campaign.feed?.isSixFor2026 == true
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            let source = SixFor2026PayItForwardCopy.analyticsSource
+            if feedIsSix,
+               let prompt,
+               !prompt.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Analytics.campaignPromptTapped(campaign: CampaignFeed.sixFor2026ID, day: prompt.day)
+                CampaignService.shared.openCompose(prompt: prompt, analyticsSource: source)
+            } else {
+                await CampaignService.shared.openCompose(
+                    link: CampaignComposeLink(id: CampaignFeed.sixFor2026ID),
+                    analyticsSource: source
+                )
+            }
+        }
+    }
+}
+
+/// December Six for '26 ask. Shown only while that campaign window is active.
+private struct SixFor2026PayItForwardCard: View {
+    var action: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(SixFor2026PayItForwardCopy.title)
+                .font(Theme.body(15, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Text(SixFor2026PayItForwardCopy.body)
+                .font(Theme.body(14))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button(action: action) {
+                Text(SixFor2026PayItForwardCopy.cta)
+                    .font(Theme.body(14, weight: .semibold))
+                    .foregroundStyle(Theme.onPrimary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 11)
+                    .background(Theme.ctaGradient, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.top, 2)
+            .accessibilityLabel(SixFor2026PayItForwardCopy.cta)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(Theme.surface)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18, style: .continuous)
+                        .strokeBorder(Theme.primary.opacity(0.35), lineWidth: 1)
+                )
+        )
+        .padding(.horizontal, 20)
     }
 }
 

@@ -222,6 +222,14 @@ enum PayItForwardPromptCopy {
     }
 }
 
+/// December card at the top of the post-accept sheet.
+enum SixFor2026PayItForwardCopy {
+    static let title = "Your turn: thank six people this December."
+    static let body = "Join Six for '26. Thank six people on six different days in December, and have them accept publicly."
+    static let cta = "Start Six for '26"
+    static let analyticsSource = "pay_it_forward_six_for_2026"
+}
+
 /// Home coachmark above the compose FAB.
 enum FirstSendTip {
     static let title = "The + button starts a note"
