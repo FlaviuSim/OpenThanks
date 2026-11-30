@@ -391,8 +391,9 @@ struct RootView: View {
         }
         // Attach inside RootView so AuthService is already in the environment.
         .deepLinkHost(deepLinks, auth: auth)
+        // Animate signed-in ↔ guest only. Do not animate `hasResolvedProfile` —
+        // that path is the heart splash and animating it on logout feels frozen.
         .animation(.easeInOut(duration: 0.28), value: isSignedIn)
-        .animation(.easeInOut(duration: 0.28), value: auth.hasResolvedProfile)
         .animation(.easeInOut(duration: 0.22), value: homeGate)
         .task(id: homeGateTaskID) {
             await resolveHomeGate()

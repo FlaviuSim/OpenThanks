@@ -83,6 +83,7 @@ final class AuthService {
                             WatchConnectivityService.shared.pushAuthContext()
                         }
                     } else {
+                        // state before hasResolvedProfile — same heart-splash trap as signOut().
                         self.state = .signedOut
                         self.currentProfile = nil
                         self.hasResolvedProfile = false
@@ -1094,11 +1095,15 @@ extension AuthService {
         supabase.auth.handle(url)
     }
 
+    @MainActor
     func signOut() async {
         errorMessage = nil
+        // Flip to signedOut before clearing profile flags. RootView shows the
+        // heart splash for `.signedIn && !hasResolvedProfile` — clearing the
+        // flag first freezes on that splash during logout teardown.
+        state = .signedOut
         currentProfile = nil
         hasResolvedProfile = false
-        state = .signedOut
         Self.clearCachedProfile()
         WidgetSnapshotRefresher.clear()
         StreakLiveActivityStore.clear()

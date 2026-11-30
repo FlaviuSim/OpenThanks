@@ -2425,7 +2425,18 @@ private struct HomeProfileSearch: View {
         .layoutPriority(showResults ? 1 : 0)
         .animation(.easeInOut(duration: 0.18), value: showResults)
         .animation(.easeInOut(duration: 0.18), value: results.map(\.id))
-        .onPreferenceChange(HomeSearchFieldBottomKey.self) { fieldBottom = $0 }
+        .onPreferenceChange(HomeSearchFieldBottomKey.self) { newValue in
+            // fieldBottom drives resultsMaxHeight. Writing every layout pass
+            // (chrome collapse, Cancel, keyboard) loops: preference → layout →
+            // preference → "tried to update multiple times per frame" and can
+            // freeze the main thread (including over the logout heart splash).
+            guard showResults else { return }
+            guard abs(newValue - fieldBottom) > 1 else { return }
+            Task { @MainActor in
+                guard abs(newValue - fieldBottom) > 1 else { return }
+                fieldBottom = newValue
+            }
+        }
         .onChange(of: trimmed) { _, value in
             onQueryChange?(!value.isEmpty)
             if value.count >= 2 && focused.wrappedValue {
@@ -2501,11 +2512,15 @@ private struct HomeProfileSearch: View {
                     .strokeBorder(focused.wrappedValue ? Theme.coral.opacity(0.45) : Theme.hairline, lineWidth: 1)
             )
             .background {
-                GeometryReader { proxy in
-                    Color.clear.preference(
-                        key: HomeSearchFieldBottomKey.self,
-                        value: proxy.frame(in: .named(HomeSearchSpace.name)).maxY
-                    )
+                // Only measure while results need a height cap — continuous
+                // preference writes during feed scroll spam the layout engine.
+                if showResults {
+                    GeometryReader { proxy in
+                        Color.clear.preference(
+                            key: HomeSearchFieldBottomKey.self,
+                            value: proxy.frame(in: .named(HomeSearchSpace.name)).maxY
+                        )
+                    }
                 }
             }
 
