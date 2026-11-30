@@ -460,11 +460,16 @@ struct FeedView: View {
                 Task { await refreshPendingAccept(reason: "push_or_signal") }
             }
             .onReceive(NotificationCenter.default.publisher(for: .dismissTransientSheets)) { _ in
+                suppressFeedSheetDismissHandler = true
+                feedSheet = nil
                 payItForwardFromName = nil
                 payItForwardSenderProfile = nil
                 payItForwardParentId = nil
                 payItForwardAcceptedMessage = nil
                 postRippleSheetPresented(false)
+                SheetSequencer.presentAfterDismiss {
+                    suppressFeedSheetDismissHandler = false
+                }
             }
             .onReceive(NotificationCenter.default.publisher(for: .gratitudeAccepted)) { note in
                 guard let gratitude = note.object as? Gratitude else { return }
