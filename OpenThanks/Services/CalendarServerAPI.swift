@@ -202,6 +202,27 @@ enum CalendarServerAPI {
         return try JSONDecoder().decode(TodayResponse.self, from: data)
     }
 
+    struct RefreshResponse: Decodable, Sendable {
+        let suggestion: Suggestion?
+        let refreshed: Bool?
+    }
+
+    /// Force a new daily suggestion (skips keeping today's active row).
+    static func refreshSuggestion(excludePersonKeys: [String] = []) async throws -> Suggestion? {
+        var request = try await authorizedRequest(
+            path: "api/calendar/suggestions/refresh",
+            method: "POST"
+        )
+        request.httpBody = try JSONSerialization.data(
+            withJSONObject: ["exclude_person_keys": excludePersonKeys]
+        )
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw CalendarServerError.api("Failed to refresh calendar suggestion")
+        }
+        return try JSONDecoder().decode(RefreshResponse.self, from: data).suggestion
+    }
+
     static func consumeSuggestion(id: UUID) async {
         guard var request = try? await authorizedRequest(
             path: "api/calendar/suggestions/consume",

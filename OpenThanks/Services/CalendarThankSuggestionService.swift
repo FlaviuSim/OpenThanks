@@ -9,11 +9,35 @@ enum CalendarThankSuggestionService {
         selfEmails: Set<String> = [],
         now: Date = Date()
     ) async -> GratitudeNudge? {
+        let normalizedSelf = Set(selfEmails.map { $0.lowercased() })
+
         if CalendarServerSyncConsent.hasConsented {
-            if let server = try? await CalendarServerAPI.todaySuggestion(),
-               let suggestion = CalendarSuggestionSuppressStore.visibleSuggestion(server.suggestion) {
-                Analytics.calendarAISuggested(source: suggestion.source ?? "server")
-                return CalendarServerAPI.asNudge(suggestion, day: day)
+            if let server = try? await CalendarServerAPI.todaySuggestion() {
+                if let suggestion = usableServerSuggestion(
+                    server.suggestion,
+                    selfEmails: normalizedSelf,
+                    now: now
+                ) {
+                    Analytics.calendarAISuggested(source: suggestion.source ?? "server")
+                    return CalendarServerAPI.asNudge(suggestion, day: day)
+                }
+
+                // Today's row is suppressed, self, or missing — ask the server for someone else.
+                var exclude: [String] = []
+                if let key = server.suggestion?.person_key {
+                    exclude.append(key)
+                }
+                if let refreshed = try? await CalendarServerAPI.refreshSuggestion(
+                    excludePersonKeys: exclude
+                ),
+                   let suggestion = usableServerSuggestion(
+                    refreshed,
+                    selfEmails: normalizedSelf,
+                    now: now
+                   ) {
+                    Analytics.calendarAISuggested(source: suggestion.source ?? "server_refresh")
+                    return CalendarServerAPI.asNudge(suggestion, day: day)
+                }
             }
             // While backfilling, keep on-device today-only fallback.
         }
@@ -24,6 +48,23 @@ enum CalendarThankSuggestionService {
             selfEmails: selfEmails,
             now: now
         )
+    }
+
+    private static func usableServerSuggestion(
+        _ suggestion: CalendarServerAPI.Suggestion?,
+        selfEmails: Set<String>,
+        now: Date
+    ) -> CalendarServerAPI.Suggestion? {
+        guard let suggestion = CalendarSuggestionSuppressStore.visibleSuggestion(suggestion, now: now)
+        else { return nil }
+        if let email = suggestion.person_email?.lowercased(), selfEmails.contains(email) {
+            return nil
+        }
+        if suggestion.person_key.lowercased().hasPrefix("email:") {
+            let email = String(suggestion.person_key.dropFirst("email:".count)).lowercased()
+            if selfEmails.contains(email) { return nil }
+        }
+        return suggestion
     }
 
     @MainActor
