@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Pushed from the feed instead of nesting a `.sheet` on every card.
-struct PeopleListRoute: Hashable {
+/// Pushed from the feed / detail instead of nesting a `.sheet` on every card.
+struct PeopleListRoute: Hashable, Identifiable {
     enum Kind: Hashable {
         case hearts
         case seen
@@ -11,6 +11,13 @@ struct PeopleListRoute: Hashable {
     let gratitudeId: UUID
     var heartCount: Int = 0
     var viewerHasHearted: Bool = false
+
+    var id: String {
+        switch kind {
+        case .hearts: return "hearts-\(gratitudeId.uuidString)"
+        case .seen: return "seen-\(gratitudeId.uuidString)"
+        }
+    }
 }
 
 struct PeopleListRouteView: View {

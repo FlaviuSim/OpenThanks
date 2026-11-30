@@ -37,7 +37,6 @@ struct FeedView: View {
     @State private var campaignConfigCTA: String?
     @State private var six26ClaimMessage: String?
     @State private var six26ClaimBusy = false
-    @State private var showCalendarConnect = false
     @State private var homeCalendarSuggestion: CalendarServerAPI.Suggestion?
     @State private var homeCalendarSuggestionDismissedDay: String?
     @State private var scope: Scope = .personal
@@ -92,9 +91,29 @@ struct FeedView: View {
     @State private var composeInspiredById: UUID?
     @State private var composeInspiredByName: String?
     @State private var composeInitialMessage: String?
-    @State private var showPostAcceptCalendarConnect = false
-    /// Calendar connect after pay-it-forward — deferred so sheets don’t stack.
-    @State private var pendingPostAcceptCalendarConnect = false
+    /// Single feed-level sheet slot (SwiftUI only allows one at a time).
+    @State private var feedSheet: FeedSheet?
+    /// Open compose after the current feed sheet finishes dismissing.
+    @State private var pendingComposeAfterSheet = false
+    @State private var pendingPostAcceptCalendarQueued = false
+    /// Skip dismiss side-effects while we intentionally clear the slot to present another.
+    @State private var suppressFeedSheetDismissHandler = false
+
+    private enum FeedSheet: Identifiable, Equatable {
+        case payItForward
+        case guestSignIn
+        case postAcceptCalendar
+        case homeCalendarConnect
+
+        var id: String {
+            switch self {
+            case .payItForward: return "payItForward"
+            case .guestSignIn: return "guestSignIn"
+            case .postAcceptCalendar: return "postAcceptCalendar"
+            case .homeCalendarConnect: return "homeCalendarConnect"
+            }
+        }
+    }
     /// Once per session: if Personal has nothing, land on World instead.
     @State private var didAutoSwitchToWorld = false
     /// Bumped when auto-switching so the page `TabView` resyncs (iPad often
@@ -122,7 +141,6 @@ struct FeedView: View {
     /// Bumped to close people-search results (navigation, compose, drag on the feed).
     @State private var searchDismissNonce = 0
     /// Local guest sign-in sheet when no host callback/environment is wired.
-    @State private var showGuestSignIn = false
     @State private var guestSignInReason: GuestSignInReason = .heart
 
     private var items: [Gratitude] { items(for: scope) }
@@ -175,51 +193,70 @@ struct FeedView: View {
             && calendarReminder.shouldShowBanner
             && hasSeenFirstSendTip
             && !showCompose
-            && !showCalendarConnect
+            && feedSheet != .homeCalendarConnect
+            && feedSheet != .payItForward
             && payItForwardFromName == nil
             && isSelected
     }
     /// Top brand + banners are tucked while scrolling down the feed.
     private var isTopChromeVisible: Bool { !chromeCollapsed || shouldKeepSearchVisible }
-    private var showPayItForward: Binding<Bool> {
-        Binding(
-            get: { payItForwardFromName != nil },
-            set: { presented in
-                if !presented { dismissPayItForwardSheet() }
+
+    /// Queue one feed sheet at a time — never stack presentations.
+    private func presentFeedSheet(_ sheet: FeedSheet) {
+        if feedSheet == sheet { return }
+        if feedSheet != nil {
+            suppressFeedSheetDismissHandler = true
+            feedSheet = nil
+            SheetSequencer.presentAfterDismiss {
+                suppressFeedSheetDismissHandler = false
+                feedSheet = sheet
             }
-        )
+        } else {
+            feedSheet = sheet
+        }
     }
 
-    /// User closed the sheet (Not now, close, or swipe). Thank-someone sets
-    /// `payItForwardDidThank` first so it is not counted here.
+    private func handleFeedSheetDismissed(_ sheet: FeedSheet) {
+        if suppressFeedSheetDismissHandler { return }
+        switch sheet {
+        case .payItForward:
+            dismissPayItForwardSheet()
+        case .homeCalendarConnect:
+            calendarReminder.refresh()
+        case .guestSignIn, .postAcceptCalendar:
+            break
+        }
+    }
+
+    /// User closed pay-it-forward (Not now, close, or swipe).
     private func dismissPayItForwardSheet() {
         let parentId = payItForwardParentId
         let wasShowing = payItForwardFromName != nil
-        if wasShowing, !payItForwardDidThank, let parentId {
+        let openCompose = pendingComposeAfterSheet
+        let openCalendar = pendingPostAcceptCalendarQueued
+        if wasShowing, !payItForwardDidThank, !openCompose, !openCalendar, let parentId {
             Analytics.payItForwardDismissed(
                 parentGratitudeId: parentId,
                 surface: "feed",
                 source: "feed_accept"
             )
         }
-        // Thank-someone opens compose — offer permissions after that send instead.
-        let shouldOfferPermissions = wasShowing && !payItForwardDidThank
+        let shouldOfferPermissions = wasShowing && !payItForwardDidThank && !openCompose && !openCalendar
         let didThank = payItForwardDidThank
+        pendingComposeAfterSheet = false
+        pendingPostAcceptCalendarQueued = false
         payItForwardDidThank = false
         payItForwardFromName = nil
         payItForwardSenderProfile = nil
         payItForwardAcceptedMessage = nil
-        // Mark the composer before the sheet flag drops so the tip does not
-        // appear in the gap between "Send a note" and the cover.
         if didThank {
             FirstSendTip.markComposerOpened()
         }
         postRippleSheetPresented(false)
-        if pendingPostAcceptCalendarConnect {
-            pendingPostAcceptCalendarConnect = false
-            SheetSequencer.presentAfterDismiss {
-                showPostAcceptCalendarConnect = true
-            }
+        if openCompose {
+            SheetSequencer.presentAfterDismiss { showCompose = true }
+        } else if openCalendar {
+            SheetSequencer.presentAfterDismiss { presentFeedSheet(.postAcceptCalendar) }
         } else if shouldOfferPermissions {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 PermissionPromptScheduler.shared.scheduleAfterAppreciation(source: "post_accept")
@@ -271,47 +308,77 @@ struct FeedView: View {
                     analyticsSource: composeAnalyticsSource
                 )
             }
-            .sheet(isPresented: showPayItForward) {
-                PayItForwardSheet(
-                    fromName: payItForwardFromName,
-                    senderProfile: payItForwardSenderProfile,
-                    senderEmail: payItForwardSenderProfile?.email,
-                    acceptedMessage: payItForwardAcceptedMessage,
-                    parentGratitudeId: payItForwardParentId,
-                    analyticsSurface: "feed",
-                    analyticsSource: "feed_accept",
-                    onChoose: { choice in
-                        handlePostAcceptChoice(choice)
-                    },
-                    onRequestCalendarConnect: {
-                        payItForwardDidThank = true
-                        pendingPostAcceptCalendarConnect = true
-                        // Dismiss PIF first; calendar sheet opens after settle.
-                        payItForwardFromName = nil
-                    },
-                    onStartSixFor2026: {
-                        payItForwardDidThank = true
+            .sheet(item: $feedSheet) { sheet in
+                switch sheet {
+                case .payItForward:
+                    PayItForwardSheet(
+                        fromName: payItForwardFromName,
+                        senderProfile: payItForwardSenderProfile,
+                        senderEmail: payItForwardSenderProfile?.email,
+                        acceptedMessage: payItForwardAcceptedMessage,
+                        parentGratitudeId: payItForwardParentId,
+                        analyticsSurface: "feed",
+                        analyticsSource: "feed_accept",
+                        onChoose: { choice in
+                            handlePostAcceptChoice(choice)
+                        },
+                        onRequestCalendarConnect: {
+                            payItForwardDidThank = true
+                            pendingPostAcceptCalendarQueued = true
+                            feedSheet = nil
+                        },
+                        onStartSixFor2026: {
+                            payItForwardDidThank = true
+                        }
+                    )
+                    .syncAppAppearance()
+                case .guestSignIn:
+                    WelcomeView(
+                        headline: guestSignInReason.headline,
+                        message: guestSignInReason.message,
+                        showsCloseButton: true
+                    )
+                    .syncAppAppearance()
+                    .presentationDetents([.large])
+                case .postAcceptCalendar:
+                    CalendarPermissionView(
+                        onFinished: { feedSheet = nil },
+                        analyticsSource: "post_accept",
+                        marksLaunchGateCompleteOnSkip: false,
+                        countsTowardAutomaticCap: false
+                    )
+                    .syncAppAppearance()
+                case .homeCalendarConnect:
+                    NavigationStack {
+                        CalendarPermissionView(
+                            onFinished: {
+                                feedSheet = nil
+                                calendarReminder.refresh()
+                            },
+                            analyticsSource: "home_banner",
+                            marksLaunchGateCompleteOnSkip: true,
+                            countsTowardAutomaticCap: false
+                        )
+                        .toolbar {
+                            ToolbarItem(placement: .topBarTrailing) {
+                                Button("Close") {
+                                    calendarReminder.snooze()
+                                    feedSheet = nil
+                                    calendarReminder.refresh()
+                                }
+                                .font(Theme.body(16, weight: .medium))
+                                .foregroundStyle(Theme.textSecondary)
+                            }
+                        }
                     }
-                )
-                .syncAppAppearance()
+                    .syncAppAppearance()
+                    .presentationDetents([.large])
+                }
             }
-            .sheet(isPresented: $showGuestSignIn) {
-                WelcomeView(
-                    headline: guestSignInReason.headline,
-                    message: guestSignInReason.message,
-                    showsCloseButton: true
-                )
-                .syncAppAppearance()
-                .presentationDetents([.large])
-            }
-            .sheet(isPresented: $showPostAcceptCalendarConnect) {
-                CalendarPermissionView(
-                    onFinished: { showPostAcceptCalendarConnect = false },
-                    analyticsSource: "post_accept",
-                    marksLaunchGateCompleteOnSkip: false,
-                    countsTowardAutomaticCap: false
-                )
-                .syncAppAppearance()
+            .onChange(of: feedSheet) { previous, next in
+                if let previous, next == nil {
+                    handleFeedSheetDismissed(previous)
+                }
             }
     }
 
@@ -579,34 +646,6 @@ struct FeedView: View {
         .onChange(of: isSelected) { _, selected in
             if selected { calendarReminder.refresh() }
         }
-        .sheet(isPresented: $showCalendarConnect, onDismiss: {
-            calendarReminder.refresh()
-        }) {
-            NavigationStack {
-                CalendarPermissionView(
-                    onFinished: {
-                        showCalendarConnect = false
-                        calendarReminder.refresh()
-                    },
-                    analyticsSource: "home_banner",
-                    marksLaunchGateCompleteOnSkip: true,
-                    countsTowardAutomaticCap: false
-                )
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Close") {
-                            calendarReminder.snooze()
-                            showCalendarConnect = false
-                            calendarReminder.refresh()
-                        }
-                        .font(Theme.body(16, weight: .medium))
-                        .foregroundStyle(Theme.textSecondary)
-                    }
-                }
-            }
-            .syncAppAppearance()
-            .presentationDetents([.large])
-        }
         .onChange(of: scope) { _, next in
             // Picker taps and feed drags already end search. Dismissing here too
             // hid results when the page TabView republished its selection during layout.
@@ -635,7 +674,7 @@ struct FeedView: View {
                 CalendarConnectBanner(
                     onConnect: {
                         calendarReminder.trackConnectTapped()
-                        showCalendarConnect = true
+                        presentFeedSheet(.homeCalendarConnect)
                     },
                     onLater: { calendarReminder.snooze() }
                 )
@@ -1499,6 +1538,7 @@ struct FeedView: View {
             payItForwardSenderProfile = gratitude.author
             payItForwardAcceptedMessage = gratitude.message
             postRippleSheetPresented(true)
+            presentFeedSheet(.payItForward)
         }
     }
 
@@ -1530,7 +1570,9 @@ struct FeedView: View {
         composeInspiredById = payItForwardParentId
         composeInspiredByName = payItForwardFromName
         composeAnalyticsSource = "post_accept_\(choice.path.rawValue)"
-        showCompose = true
+        // Dismiss pay-it-forward first — opening compose while it is up stacks sheets.
+        pendingComposeAfterSheet = true
+        feedSheet = nil
     }
 
     private func postRippleSheetPresented(_ presented: Bool) {
@@ -1846,7 +1888,7 @@ struct FeedView: View {
             return
         }
         guestSignInReason = reason
-        showGuestSignIn = true
+        presentFeedSheet(.guestSignIn)
         Analytics.capture("guest_sign_in_prompted", ["reason": reason.rawValue])
     }
 

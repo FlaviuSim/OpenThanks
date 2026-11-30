@@ -38,6 +38,7 @@ struct GratitudeDetailView: View {
     /// Fallback when no guest-browse host injected `requestGuestSignIn`.
     @State private var showGuestSignIn = false
     @State private var showThankBackCompose = false
+    @State private var peopleListRoute: PeopleListRoute?
 
     private var shareVoice: AppreciationShareVoice {
         AppreciationShareVoice.resolve(gratitude: gratitude, userId: auth.userId)
@@ -132,6 +133,9 @@ struct GratitudeDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $heartedProfile) { route in
             UserProfileView(profile: route.profile)
+        }
+        .navigationDestination(item: $peopleListRoute) { route in
+            PeopleListRouteView(route: route)
         }
         .composeCover(isPresented: $showThankBackCompose) {
             ComposeView(
@@ -323,13 +327,27 @@ struct GratitudeDetailView: View {
                     onOpenProfile: onOpenProfile ?? { heartedProfile = HeartedProfileRoute(profile: $0) },
                     onCountResolved: { count in
                         raiseHeartCount(to: count)
+                    },
+                    onRequestList: {
+                        peopleListRoute = PeopleListRoute(
+                            kind: .hearts,
+                            gratitudeId: gratitude.id,
+                            heartCount: shownHeartCount,
+                            viewerHasHearted: isHearted
+                        )
                     }
                 )
 
                 SeenByView(
                     gratitudeId: gratitude.id,
                     enabled: canSeeViewers,
-                    onOpenProfile: onOpenProfile ?? { heartedProfile = HeartedProfileRoute(profile: $0) }
+                    onOpenProfile: onOpenProfile ?? { heartedProfile = HeartedProfileRoute(profile: $0) },
+                    onRequestList: {
+                        peopleListRoute = PeopleListRoute(
+                            kind: .seen,
+                            gratitudeId: gratitude.id
+                        )
+                    }
                 )
 
                 Spacer(minLength: 0)
