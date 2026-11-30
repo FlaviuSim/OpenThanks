@@ -1357,6 +1357,17 @@ struct FeedView: View {
             }
         )
         .onAppear {
+            // Belt-and-suspenders with GratitudeCard — LazyVStack can skip a
+            // child onAppear when cells recycle during fast scroll.
+            if let userId = auth.userId, userId != item.authorId {
+                Task {
+                    await GratitudeService.recordView(
+                        gratitudeId: item.id,
+                        userId: userId,
+                        authorId: item.authorId
+                    )
+                }
+            }
             if isNearEnd {
                 Task { await loadMore(for: page) }
             }
@@ -2145,20 +2156,27 @@ struct GratitudeCard: View {
                 liveHeartCount = gratitude.heartCount
             }
         }
+        .onChange(of: auth.userId) { _, userId in
+            // Card may appear while auth is still resolving after login.
+            if userId != nil { recordFeedSeenIfNeeded() }
+        }
         .onAppear {
             recordFeedSeenIfNeeded()
         }
     }
 
     /// Feed impression counts as “seen by” for the author/recipient list.
+    /// Unstructured `Task` so a fast scroll-away doesn’t cancel the RPC.
     private func recordFeedSeenIfNeeded() {
         guard let userId = auth.userId else { return }
         guard userId != gratitude.authorId else { return }
+        let gratitudeId = gratitude.id
+        let authorId = gratitude.authorId
         Task {
             await GratitudeService.recordView(
-                gratitudeId: gratitude.id,
+                gratitudeId: gratitudeId,
                 userId: userId,
-                authorId: gratitude.authorId
+                authorId: authorId
             )
         }
     }

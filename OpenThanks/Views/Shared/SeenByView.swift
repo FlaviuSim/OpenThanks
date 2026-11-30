@@ -14,6 +14,7 @@ struct SeenByView: View {
     @State private var viewers: [Profile] = []
     @State private var count = 0
     @State private var loaded = false
+    @State private var lastLoadedAt: Date?
     @State private var showList = false
     @State private var hostedOpenProfile: ((Profile) -> Void)?
     @State private var sheetDetent: PresentationDetent = .medium
@@ -53,7 +54,15 @@ struct SeenByView: View {
                 viewers = []
                 return
             }
-            await load()
+            await load(force: true)
+        }
+        // Feed cards can stay mounted across refresh; re-fetch when visible again
+        // (throttled — LazyVStack recycles fire onAppear often while scrolling).
+        .onAppear {
+            guard enabled else { return }
+            let stale = lastLoadedAt.map { Date().timeIntervalSince($0) > 12 } ?? true
+            guard stale else { return }
+            Task { await load(force: true) }
         }
         .modifier(OptionalPeopleSheet(
             isEnabled: onRequestList == nil,
@@ -82,7 +91,7 @@ struct SeenByView: View {
                         Text("No views yet")
                             .font(Theme.body(15, weight: .semibold))
                             .foregroundStyle(Theme.textPrimary)
-                        Text("When someone opens this appreciation while signed in, they’ll show up here.")
+                        Text("When someone signed in sees this in the feed or opens it, they’ll show up here.")
                             .font(Theme.body(13))
                             .foregroundStyle(Theme.textSecondary)
                             .multilineTextAlignment(.center)
@@ -194,9 +203,11 @@ struct SeenByView: View {
             viewers = result.viewers
             count = result.count
             loaded = true
+            lastLoadedAt = Date()
         } catch {
             if !error.isCancellation {
                 loaded = true
+                lastLoadedAt = Date()
             }
         }
     }

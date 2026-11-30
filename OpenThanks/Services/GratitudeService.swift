@@ -1626,7 +1626,7 @@ enum GratitudeService {
             // Allow a later retry (feed → detail) if this attempt failed.
             await recordedViews.release(gratitudeId)
             if !error.isCancellation {
-                print("[views] record failed: \(error.localizedDescription)")
+                print("[views] record failed for \(gratitudeId.uuidString): \(error.localizedDescription)")
             }
         }
     }
