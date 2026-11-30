@@ -161,5 +161,5 @@ Complete in App Store Connect before submit:
 - [x] Accept-privately path narrowed on production (`supabase/migrations/20261014_accept_privately_accept_path_only.sql`)
 - [x] Apply `scripts/025_content_reports.sql` on production Supabase before shipping Report
 - [x] Deploy web `/api/report` to openthanks.com
-- [ ] Apply `supabase/migrations/20261129_appreciation_views.sql` + `20261130_appreciation_views_rls_fix.sql` on production before shipping seen-by
-- [ ] Confirm Product Interaction stays declared (feed/detail view impressions for parties)
+- [x] Apply `supabase/migrations/20261129_appreciation_views.sql` + `20261130_appreciation_views_rls_fix.sql` on production before shipping seen-by
+- [x] Confirm Product Interaction stays declared (feed/detail view impressions for parties)

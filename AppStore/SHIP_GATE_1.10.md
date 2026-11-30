@@ -12,10 +12,8 @@ Paste from `METADATA.md` → **What’s New (1.10)**.
 
 ## Before upload
 
-1. Apply on production Supabase (if not already):
-   - `supabase/migrations/20261129_appreciation_views.sql`
-   - `supabase/migrations/20261130_appreciation_views_rls_fix.sql`
-2. Confirm `record_appreciation_view` RPC exists and is executable by `authenticated`
+1. ~~Apply on production Supabase~~ **Done** (`appreciation_views` + `appreciation_views_rls_fix` on `open-thanks` / `dsftvyuzmhlqadhbubgw`)
+2. ~~Confirm `record_appreciation_view` RPC~~ **Done** (`authenticated` can execute; web `/api/views` returns 401 when signed out = live)
 3. TestFlight smoke:
    - Guest browse → Sign in with Apple
    - Log out (no stuck heart; no stacked-sheet warning)
