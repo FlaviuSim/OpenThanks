@@ -135,6 +135,7 @@
 		A5646562BCF9DF3A6F8C8D6E /* FirstThanksSent.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC98FF226A2CC3DB7E1F986D /* FirstThanksSent.swift */; };
 		A84EDC6390A3683580354609 /* WatchTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43E758E5DAA18D3F2276CF7A /* WatchTheme.swift */; };
 		A919A1EE243E7020EEC394DC /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6E97DFE1D9EF71326B319E4 /* AppGroup.swift */; };
+		A935F658745327A6DF5DE335 /* CampaignDayWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 903EF5B6543AC9B1E76449D8 /* CampaignDayWindow.swift */; };
 		AA3D05FC6443E9926841DDB1 /* AppIcon-Dawn@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = 2792E4F9223E315B237FEE3E /* AppIcon-Dawn@2x.png */; };
 		AB9F44A3F52D39F2FFA45322 /* CompetitionConfigTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E7556A42F95EE2513A1B11D /* CompetitionConfigTests.swift */; };
 		AD5B0EEA90826EBB435369FC /* EmailChangeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F45C47E89F67B4F30A9E44AB /* EmailChangeTests.swift */; };
@@ -198,6 +199,7 @@
 		F36A70064AEDC80974EFB95D /* AppIcon-Default@2x.png in Resources */ = {isa = PBXBuildFile; fileRef = A3A63267707F904BE79C2365 /* AppIcon-Default@2x.png */; };
 		F4825D43527A7E5A9EAA100A /* AppIcon-Dawn@3x~ipad.png in Resources */ = {isa = PBXBuildFile; fileRef = E2A9BEF3F82CD8A4E723CE2D /* AppIcon-Dawn@3x~ipad.png */; };
 		F6BAF7FBEBFAA325D2E8B75C /* CalendarThankSuggestionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8BF819F461B76C2457AFE37 /* CalendarThankSuggestionService.swift */; };
+		F7D0C8C28CD480E66AA2E8D5 /* SixFor2026PayItForwardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C085194D29AA26E0FB7AAC01 /* SixFor2026PayItForwardTests.swift */; };
 		F879B767EAE9FED2200BFD1B /* AppreciationShare.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3503FCA888C8E244D2C73F4F /* AppreciationShare.swift */; };
 		FBF435C6B593DFBCB7DAEF16 /* FirstThanksCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33695AB833971BDFB3C2150C /* FirstThanksCard.swift */; };
 		FC5D87844E40AD1924EA09A7 /* ComposeShareHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC9FAD73EB466DF611E67814 /* ComposeShareHandoff.swift */; };
@@ -380,6 +382,7 @@
 		8BE1AF8F84B03701D48BD2EA /* AppIcon-Default.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon-Default.png"; sourceTree = "<group>"; };
 		8C000C57CC0B3785BC0BE99F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		8DA8313EA35838D5A67AFCCA /* ShareInboxParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareInboxParser.swift; sourceTree = "<group>"; };
+		903EF5B6543AC9B1E76449D8 /* CampaignDayWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampaignDayWindow.swift; sourceTree = "<group>"; };
 		90545B0BC7BB52EBC843FDBB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		9116D291352DD94BE647DB15 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		91AB9270E35DB47F45DDF796 /* FridayPrompts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FridayPrompts.swift; sourceTree = "<group>"; };
@@ -420,6 +423,7 @@
 		BC96651F156B3C87112D9D4B /* ControlCenterHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlCenterHandoff.swift; sourceTree = "<group>"; };
 		BEEA06D1DC2FB8B01CE2E845 /* OAuthCallbackGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OAuthCallbackGateTests.swift; sourceTree = "<group>"; };
 		BEF727241F360830DC973475 /* PasskeySignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasskeySignIn.swift; sourceTree = "<group>"; };
+		C085194D29AA26E0FB7AAC01 /* SixFor2026PayItForwardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SixFor2026PayItForwardTests.swift; sourceTree = "<group>"; };
 		C167FB354536416CA8B7FD1B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C1A1612FD16ABCA6168C5A99 /* OpenThanksWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenThanksWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C3E8479B2CFAA40A2312F23E /* ThankSomeoneControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThankSomeoneControl.swift; sourceTree = "<group>"; };
@@ -537,6 +541,7 @@
 				989E2FBCFDF490945CB59569 /* CalendarSuggestionSuppressStore.swift */,
 				B8BF819F461B76C2457AFE37 /* CalendarThankSuggestionService.swift */,
 				2D41879142E94CABEDE716C0 /* CalendarThankSuggestionStore.swift */,
+				903EF5B6543AC9B1E76449D8 /* CampaignDayWindow.swift */,
 				19B8E23F00E3C27AF5CE139B /* CampaignPromptCardModel.swift */,
 				3A4EBB7F23532CCFBA7BCA3E /* CampaignPushPermission.swift */,
 				ABCC3FCB36E9DCB6DB82AFC8 /* CampaignService.swift */,
@@ -766,6 +771,7 @@
 				BA12ED668C02996FE59B8FD0 /* PasskeySignInTests.swift */,
 				820815D9A9AC216E74F57A1B /* PendingShareInviteCopyTests.swift */,
 				2C1E958AFF6A036F7ADEB9A1 /* PostAcceptPromptTests.swift */,
+				C085194D29AA26E0FB7AAC01 /* SixFor2026PayItForwardTests.swift */,
 			);
 			path = OpenThanksTests;
 			sourceTree = "<group>";
@@ -1175,6 +1181,7 @@
 				CD5052F0C54FC52C7BF169FD /* CalendarThankSuggestionCard.swift in Sources */,
 				F6BAF7FBEBFAA325D2E8B75C /* CalendarThankSuggestionService.swift in Sources */,
 				0E93F359E447BD3F925D6CF6 /* CalendarThankSuggestionStore.swift in Sources */,
+				A935F658745327A6DF5DE335 /* CampaignDayWindow.swift in Sources */,
 				35C9A108E6BBFF63834E092D /* CampaignPromptCard.swift in Sources */,
 				90343B02F1B207F3E5682FE9 /* CampaignPromptCardModel.swift in Sources */,
 				B204B08BE7FDCD15946839D6 /* CampaignPushPermission.swift in Sources */,
@@ -1282,6 +1289,7 @@
 				C2FB81DB552C1863D3809608 /* PasskeySignInTests.swift in Sources */,
 				70AB5FF87DD334E5E0B0D0A2 /* PendingShareInviteCopyTests.swift in Sources */,
 				A562497C39B8474C73DC9146 /* PostAcceptPromptTests.swift in Sources */,
+				F7D0C8C28CD480E66AA2E8D5 /* SixFor2026PayItForwardTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
