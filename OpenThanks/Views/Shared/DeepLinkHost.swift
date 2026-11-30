@@ -53,9 +53,6 @@ struct DeepLinkHostModifier: ViewModifier {
                             parentGratitudeId: deepLinks.payItForwardParentId,
                             analyticsSurface: "claim",
                             analyticsSource: "claim_accept",
-                            onStartSixFor2026: {
-                                payItForwardDidThank = true
-                            },
                             onChoose: { choice in
                                 payItForwardDidThank = true
                                 if let parentId = deepLinks.payItForwardParentId {
@@ -90,6 +87,9 @@ struct DeepLinkHostModifier: ViewModifier {
                                     inspiredByAuthorName: fromName,
                                     analyticsSource: "post_accept_\(choice.path.rawValue)"
                                 )
+                            },
+                            onStartSixFor2026: {
+                                payItForwardDidThank = true
                             }
                         )
                         .syncAppAppearance()
