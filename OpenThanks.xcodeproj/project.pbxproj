@@ -21,6 +21,7 @@
 		0E93F359E447BD3F925D6CF6 /* CalendarThankSuggestionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D41879142E94CABEDE716C0 /* CalendarThankSuggestionStore.swift */; };
 		0F54C29D44313DCFE8A3D5AA /* ThankSomeoneControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3E8479B2CFAA40A2312F23E /* ThankSomeoneControl.swift */; };
 		0FC46E3DEB9FB0264DE4545B /* ControlCenterHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC96651F156B3C87112D9D4B /* ControlCenterHandoff.swift */; };
+		0FD709772F318A58CCE2173D /* SeenByView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D4EAE91F0F478F4C1931669 /* SeenByView.swift */; };
 		108089C6E63B5176E807640C /* SiriIntroView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 432D87DB1FBDF467DB01585D /* SiriIntroView.swift */; };
 		10CE3C606661BC71C9F4113C /* CalendarConnectReminder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F51E3E6F8FD7D72F4E4E0935 /* CalendarConnectReminder.swift */; };
 		1270F1BD0C045C14DAA390AE /* GratitudeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A3492D63FD0502A5AC53E13 /* GratitudeDetailView.swift */; };
@@ -329,6 +330,7 @@
 		3BE658B352B3D0555586BCD7 /* AppIcon-Dawn-Preview.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon-Dawn-Preview.png"; sourceTree = "<group>"; };
 		3C1AD9E88CC304D5BC720562 /* WidgetPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetPalette.swift; sourceTree = "<group>"; };
 		3CE9CA5E2BE144C4DFCC2F38 /* StreakLiveActivityWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakLiveActivityWidget.swift; sourceTree = "<group>"; };
+		3D4EAE91F0F478F4C1931669 /* SeenByView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeenByView.swift; sourceTree = "<group>"; };
 		3F1823259846FB88F14AC6A4 /* AppGroup+Files.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppGroup+Files.swift"; sourceTree = "<group>"; };
 		3FE98003270A823AA19C903E /* TrustIntroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrustIntroView.swift; sourceTree = "<group>"; };
 		432D87DB1FBDF467DB01585D /* SiriIntroView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriIntroView.swift; sourceTree = "<group>"; };
@@ -723,6 +725,7 @@
 				ED22C171C1B4EF745F0B6F78 /* PayItForwardNudge.swift */,
 				27F0BE629D251F856F14F577 /* PostMediaViews.swift */,
 				88A5D66D50A0761C6FAB1E37 /* ReportContentSheet.swift */,
+				3D4EAE91F0F478F4C1931669 /* SeenByView.swift */,
 				5BB8D30CC35E32BFF4DAAD06 /* SixFor2026SlotTrackerView.swift */,
 			);
 			path = Shared;
@@ -1243,6 +1246,7 @@
 				6C538E48BED0F8D5D2DF4472 /* PostMediaViews.swift in Sources */,
 				3941394E94699B39AF29657B /* ProfileView.swift in Sources */,
 				08B31A59202DA1F3D19399E8 /* ReportContentSheet.swift in Sources */,
+				0FD709772F318A58CCE2173D /* SeenByView.swift in Sources */,
 				985D66E76E069167F1534690 /* SettingsView.swift in Sources */,
 				108089C6E63B5176E807640C /* SiriIntroView.swift in Sources */,
 				54979CE095286656A878DDB9 /* SixFor2026SlotTrackerView.swift in Sources */,

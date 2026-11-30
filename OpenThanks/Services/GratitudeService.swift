@@ -1600,6 +1600,79 @@ enum GratitudeService {
         return Set(rows.map(\.gratitude_id))
     }
 
+    private struct AppreciationViewUpsert: Encodable {
+        let gratitudeId: UUID
+        let userId: UUID
+        let lastViewedAt: String
+        enum CodingKeys: String, CodingKey {
+            case gratitudeId = "gratitude_id"
+            case userId = "user_id"
+            case lastViewedAt = "last_viewed_at"
+        }
+    }
+
+    /// Record that the signed-in user opened an appreciation (seen-by list).
+    /// Authors viewing their own note are skipped. Safe to call repeatedly.
+    static func recordView(gratitudeId: UUID, userId: UUID, authorId: UUID) async {
+        guard userId != authorId else { return }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let now = formatter.string(from: Date())
+        do {
+            try await supabase.from("appreciation_views")
+                .upsert(
+                    AppreciationViewUpsert(
+                        gratitudeId: gratitudeId,
+                        userId: userId,
+                        lastViewedAt: now
+                    ),
+                    onConflict: "gratitude_id,user_id"
+                )
+                .execute()
+        } catch {
+            // Non-fatal — analytics still fire; list just lags until next open.
+            if !error.isCancellation {
+                print("[views] record failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    /// People who viewed an appreciation (author/recipient only via RLS),
+    /// most recent first. Excludes the current viewer from the returned list.
+    static func viewers(
+        for gratitudeId: UUID,
+        excluding viewerId: UUID? = nil,
+        limit: Int = 50
+    ) async throws -> (count: Int, viewers: [Profile]) {
+        struct ViewRow: Decodable {
+            let userId: UUID
+            enum CodingKeys: String, CodingKey { case userId = "user_id" }
+        }
+
+        let rows: [ViewRow] = try await supabase.from("appreciation_views")
+            .select("user_id, last_viewed_at")
+            .eq("gratitude_id", value: gratitudeId)
+            .order("last_viewed_at", ascending: false)
+            .execute().value
+
+        var userIds = rows.map(\.userId)
+        if let viewerId {
+            userIds.removeAll { $0 == viewerId }
+        }
+        let count = userIds.count
+        guard count > 0 else { return (0, []) }
+
+        let previewIds = Array(userIds.prefix(limit))
+        let profiles: [Profile] = try await supabase.from("profiles")
+            .select("id, username, full_name, avatar_url, headline")
+            .in("id", values: previewIds.map(\.uuidString))
+            .execute().value
+
+        let byId = Dictionary(uniqueKeysWithValues: profiles.map { ($0.id, $0) })
+        let ordered = previewIds.compactMap { byId[$0] }
+        return (count, ordered)
+    }
+
     /// People who hearted an appreciation, most recent first.
     /// `hearts.user_id` points at auth.users, so profiles are fetched in a
     /// second query (same approach as the web `/api/hearts` endpoint).

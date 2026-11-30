@@ -77,6 +77,12 @@ struct GratitudeDetailView: View {
         return gratitude.authorId != userId
     }
 
+    /// Author/recipient only — private “seen by” list.
+    private var canSeeViewers: Bool {
+        guard let userId = auth.userId else { return false }
+        return gratitude.authorId == userId || gratitude.recipientId == userId
+    }
+
     private var authorDisplayName: String {
         gratitude.author?.displayName ?? "author"
     }
@@ -320,6 +326,12 @@ struct GratitudeDetailView: View {
                     }
                 )
 
+                SeenByView(
+                    gratitudeId: gratitude.id,
+                    enabled: canSeeViewers,
+                    onOpenProfile: onOpenProfile ?? { heartedProfile = HeartedProfileRoute(profile: $0) }
+                )
+
                 Spacer(minLength: 0)
 
                 Button {
@@ -534,6 +546,15 @@ struct GratitudeDetailView: View {
             viewerEmail: auth.currentProfile?.email,
             surface: "detail"
         )
+        if let userId = auth.userId {
+            Task {
+                await GratitudeService.recordView(
+                    gratitudeId: gratitude.id,
+                    userId: userId,
+                    authorId: gratitude.authorId
+                )
+            }
+        }
     }
 
     private func trackShare(channel: String) {

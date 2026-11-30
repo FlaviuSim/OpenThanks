@@ -2029,6 +2029,15 @@ struct GratitudeCard: View {
                     }
                 )
 
+                SeenByView(
+                    gratitudeId: gratitude.id,
+                    enabled: {
+                        guard let userId = auth.userId else { return false }
+                        return gratitude.authorId == userId || gratitude.recipientId == userId
+                    }(),
+                    onOpenProfile: onOpenProfile
+                )
+
                 Spacer(minLength: 0)
 
                 Button {

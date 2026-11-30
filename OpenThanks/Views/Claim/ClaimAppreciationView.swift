@@ -262,6 +262,15 @@ struct PendingAppreciationReviewView: View {
             viewerEmail: auth.currentProfile?.email,
             surface: "claim"
         )
+        if let userId = auth.userId {
+            Task {
+                await GratitudeService.recordView(
+                    gratitudeId: gratitude.id,
+                    userId: userId,
+                    authorId: gratitude.authorId
+                )
+            }
+        }
     }
 
     private func trackClaimResponse(
@@ -596,6 +605,15 @@ struct ClaimAppreciationView: View {
             viewerEmail: auth.currentProfile?.email,
             surface: "claim"
         )
+        if let userId = auth.userId {
+            Task {
+                await GratitudeService.recordView(
+                    gratitudeId: gratitude.id,
+                    userId: userId,
+                    authorId: gratitude.authorId
+                )
+            }
+        }
     }
 
     private func redirectToAcceptedAppreciation(
