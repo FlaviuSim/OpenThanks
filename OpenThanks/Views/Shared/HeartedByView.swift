@@ -97,7 +97,7 @@ struct HeartedByView: View {
         .modifier(OptionalPeopleSheet(
             isEnabled: onRequestList == nil,
             isPresented: $showList,
-            content: { heartersSheet }
+            sheetContent: { heartersSheet }
         ))
     }
 

@@ -715,7 +715,7 @@ enum NotificationService {
 
         do {
             // Drop our prior rows for this token (RLS allows own deletes), then upsert.
-            try? await supabase.from("device_push_tokens")
+            _ = try? await supabase.from("device_push_tokens")
                 .delete()
                 .eq("token", value: token)
                 .eq("user_id", value: userId.uuidString.lowercased())

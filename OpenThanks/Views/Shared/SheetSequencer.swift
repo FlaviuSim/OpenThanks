@@ -18,26 +18,14 @@ enum SheetSequencer {
 struct OptionalPeopleSheet<SheetContent: View>: ViewModifier {
     let isEnabled: Bool
     @Binding var isPresented: Bool
-    @ViewBuilder var content: () -> SheetContent
+    @ViewBuilder var sheetContent: () -> SheetContent
 
+    @ViewBuilder
     func body(content: Content) -> some View {
         if isEnabled {
-            content.sheet(isPresented: $isPresented, content: self.content)
+            content.sheet(isPresented: $isPresented, content: sheetContent)
         } else {
             content
-        }
-    }
-}
-
-/// Feed / detail host for hearts or seen-by lists (one sheet for the whole list).
-enum PeopleListSheet: Identifiable, Equatable {
-    case hearts(gratitudeId: UUID, heartCount: Int, viewerHasHearted: Bool)
-    case seen(gratitudeId: UUID)
-
-    var id: String {
-        switch self {
-        case .hearts(let id, _, _): return "hearts-\(id.uuidString)"
-        case .seen(let id): return "seen-\(id.uuidString)"
         }
     }
 }

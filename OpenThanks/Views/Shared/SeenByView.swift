@@ -59,7 +59,7 @@ struct SeenByView: View {
         .modifier(OptionalPeopleSheet(
             isEnabled: onRequestList == nil,
             isPresented: $showList,
-            content: { viewersSheet }
+            sheetContent: { viewersSheet }
         ))
     }
 
