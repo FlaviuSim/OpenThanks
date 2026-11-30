@@ -161,6 +161,8 @@ struct ComposeView: View {
     @State private var linkReplaceRange = NSRange(location: 0, length: 0)
     @State private var addingLink = false
     @State private var linkError: String?
+    /// Inline emoji tray under the appreciation tools (popover was clipped by the card).
+    @State private var emojiTrayExpanded = false
     /// Cached so opening compose doesn’t hit Foundation Models on every body pass.
     @State private var aiAvailable = false
     /// Name required before save so feed cards never show a blank author.
@@ -1385,6 +1387,11 @@ struct ComposeView: View {
                     // Done remains visible. Tap Done, then these if the keyboard covered them.
                     appreciationToolbar
 
+                    if emojiTrayExpanded {
+                        quickEmojiTray
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+
                     HStack(alignment: .center, spacing: 8) {
                         if aiAvailable {
                             aiChips
@@ -1757,12 +1764,15 @@ struct ComposeView: View {
 
     private var appreciationToolbar: some View {
         HStack(spacing: 8) {
-            QuickEmojiSlideButton(
-                emojis: quickEmojis,
-                disabled: sending || polishing != nil || dictation.isListening || dictation.isTransitioning,
-                onOpen: { trackComposeButton("emoji_tray") },
-                onPick: insertEmoji
-            )
+            QuickEmojiToggleButton(
+                expanded: emojiTrayExpanded,
+                disabled: sending || polishing != nil || dictation.isListening || dictation.isTransitioning
+            ) {
+                trackComposeButton("emoji_tray")
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    emojiTrayExpanded.toggle()
+                }
+            }
 
             Spacer(minLength: 8)
 
@@ -1770,6 +1780,38 @@ struct ComposeView: View {
             linkAttachButton
             photoAttachButton
         }
+    }
+
+    /// Horizontal tray in the card — avoids iPhone popover clipping under Polish / keyboard.
+    private var quickEmojiTray: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 0) {
+                ForEach(quickEmojis, id: \.self) { emoji in
+                    Button {
+                        insertEmoji(emoji)
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            emojiTrayExpanded = false
+                        }
+                    } label: {
+                        Text(emoji)
+                            .font(.system(size: 26))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(ScalePressButtonStyle())
+                    .accessibilityLabel("Insert \(emoji)")
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+        .frame(height: 48)
+        .background(Theme.coralPale.opacity(0.45), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Theme.primary.opacity(0.18), lineWidth: 1)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Emoji choices")
     }
 
     /// Compact link shortcut — same chrome as photo; opens the Add link sheet.
@@ -2868,106 +2910,39 @@ private struct ScalePressButtonStyle: ButtonStyle {
     }
 }
 
-/// Single face button → tap opens a scrollable emoji popover (tap outside dismisses).
-private struct QuickEmojiSlideButton: View {
-    let emojis: [String]
+/// Face button that toggles the inline emoji tray (no popover — avoids clipped frames).
+private struct QuickEmojiToggleButton: View {
+    var expanded: Bool
     var disabled: Bool = false
-    var onOpen: (() -> Void)? = nil
-    let onPick: (String) -> Void
-
-    @State private var expanded = false
-
-    private let cell: CGFloat = 44
-    private let trayPadding: CGFloat = 8
-    /// Show ~5.5 cells so the rest scrolls.
-    private let visibleCells: CGFloat = 5.5
-
-    /// Popovers reject negative / non-finite frames (common with keyboard + ScrollView).
-    private var trayHeight: CGFloat { max(cell + 12, 1) }
-
-    private var trayWidth: CGFloat {
-        let count = CGFloat(max(emojis.count, 1))
-        let raw = min(count * cell, visibleCells * cell) + trayPadding * 2
-        guard raw.isFinite, raw > 0 else { return cell + trayPadding * 2 }
-        return raw
-    }
+    let onToggle: () -> Void
 
     var body: some View {
         Button {
             guard !disabled else { return }
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            onOpen?()
-            expanded = true
+            onToggle()
         } label: {
-            faceButton
+            Image(systemName: "face.smiling")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Theme.primary)
+                .symbolRenderingMode(.hierarchical)
+                .frame(width: 36, height: 36)
+                .background(Theme.coralPale.opacity(0.65), in: Circle())
+                .overlay {
+                    Circle()
+                        .strokeBorder(
+                            Theme.primary.opacity(expanded ? 0.55 : 0.28),
+                            lineWidth: expanded ? 1.5 : 1
+                        )
+                }
         }
         .buttonStyle(.plain)
         .disabled(disabled)
         .opacity(disabled ? 0.45 : 1)
         .frame(width: 36, height: 36)
-        // Avoid `.rect(.bounds)` — zero bounds during keyboard animation → invalid frames.
-        .popover(isPresented: $expanded, arrowEdge: .top) {
-            tray
-                .presentationCompactAdaptation(.popover)
-        }
-        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Insert emoji")
-        .accessibilityHint(expanded ? "Choose an emoji from the tray" : "Shows emoji choices")
+        .accessibilityHint(expanded ? "Hides emoji choices" : "Shows emoji choices")
         .accessibilityAddTraits(expanded ? .isSelected : [])
-        .accessibilityActions {
-            ForEach(emojis, id: \.self) { emoji in
-                Button("Insert \(emoji)") {
-                    guard !disabled else { return }
-                    pick(emoji)
-                }
-            }
-        }
-    }
-
-    private var faceButton: some View {
-        Image(systemName: "face.smiling")
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(Theme.primary)
-            .symbolRenderingMode(.hierarchical)
-            .frame(width: 36, height: 36)
-            .background(Theme.coralPale.opacity(0.65), in: Circle())
-            .overlay {
-                Circle()
-                    .strokeBorder(
-                        Theme.primary.opacity(expanded ? 0.55 : 0.28),
-                        lineWidth: expanded ? 1.5 : 1
-                    )
-            }
-    }
-
-    private var tray: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 0) {
-                ForEach(emojis, id: \.self) { emoji in
-                    Button {
-                        pick(emoji)
-                    } label: {
-                        Text(emoji)
-                            .font(.system(size: 26))
-                            .frame(width: cell, height: cell)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(ScalePressButtonStyle())
-                    .accessibilityLabel("Insert \(emoji)")
-                }
-            }
-            .padding(.horizontal, trayPadding)
-            .padding(.vertical, 6)
-        }
-        // Fixed finite size — `.frame(width: .infinity)` inside popovers triggers the warning.
-        .frame(width: trayWidth, height: trayHeight)
-        .fixedSize(horizontal: true, vertical: true)
-    }
-
-    private func pick(_ emoji: String) {
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        expanded = false
-        onPick(emoji)
     }
 }
 
