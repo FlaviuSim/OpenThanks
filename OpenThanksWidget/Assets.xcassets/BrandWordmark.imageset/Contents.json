@@ -2,7 +2,18 @@
   "images": [
     {
       "filename": "BrandWordmark.png",
-      "idiom": "universal"
+      "idiom": "universal",
+      "scale": "1x"
+    },
+    {
+      "filename": "zoe.m@example.net",
+      "idiom": "universal",
+      "scale": "2x"
+    },
+    {
+      "filename": "paula.r@example.org",
+      "idiom": "universal",
+      "scale": "3x"
     }
   ],
   "info": {
@@ -10,6 +21,7 @@
     "version": 1
   },
   "properties": {
-    "template-rendering-intent": "original"
+    "template-rendering-intent": "original",
+    "preserves-vector-representation": false
   }
 }

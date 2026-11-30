@@ -1,6 +1,21 @@
 import SwiftUI
 import UIKit
 
+/// Stacked OPEN / THANKS wordmark for Home Screen widgets (Jonny #05).
+struct WidgetBrandWordmark: View {
+    var height: CGFloat = 24
+
+    var body: some View {
+        Image("BrandWordmark")
+            .renderingMode(.original)
+            .resizable()
+            .interpolation(.high)
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityLabel("OpenThanks")
+    }
+}
+
 /// Lightweight palette for the widget extension (no UIKit Theme dependency).
 /// Hexes match `Theme` and openthanks.com Jonny #05.
 enum WidgetPalette {

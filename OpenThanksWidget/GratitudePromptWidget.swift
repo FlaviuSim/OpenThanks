@@ -286,11 +286,7 @@ struct GratitudePromptView: View {
 
     private var brandRow: some View {
         HStack(spacing: 0) {
-            Image("BrandWordmark")
-                .resizable()
-                .scaledToFit()
-                .frame(height: isCompact ? 18 : (isLarge ? 24 : 20))
-                .accessibilityLabel("OpenThanks")
+            WidgetBrandWordmark(height: isCompact ? 22 : (isLarge ? 28 : 24))
             Spacer(minLength: 0)
         }
     }

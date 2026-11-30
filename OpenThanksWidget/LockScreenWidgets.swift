@@ -53,9 +53,7 @@ struct SendThanksView: View {
                 Label("Send thanks", systemImage: "heart.fill")
             default:
                 VStack(alignment: .leading, spacing: 10) {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 22, weight: .semibold))
-                        .foregroundStyle(WidgetPalette.coral)
+                    WidgetBrandWordmark(height: 22)
                     Spacer(minLength: 0)
                     Text("Send thanks")
                         .font(.system(size: 16, weight: .semibold, design: .serif))
