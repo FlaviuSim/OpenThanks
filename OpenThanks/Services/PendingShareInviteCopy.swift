@@ -106,7 +106,7 @@ enum PendingShareInviteCopy {
             let greeting = hasName ? "Hey \(name!)! " : "Hey! "
             let kind = isPrivate ? "eine private Wertschätzung" : "eine Wertschätzung"
             return greeting
-                + "Ich habe dir \(kind) auf OpenThanks geschrieben 💛\(previewBit) Du kannst sie hier lesen und annehmen:"
+                + "Ich habe dir \(kind) auf OpenThanks geschrieben 🧡\(previewBit) Du kannst sie hier lesen und annehmen:"
         case .portuguese:
             let greeting = hasName ? "Oi \(name!)! " : "Oi! "
             let kind = isPrivate ? "uma apreciação privada" : "uma apreciação"
