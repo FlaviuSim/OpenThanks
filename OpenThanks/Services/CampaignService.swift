@@ -86,16 +86,16 @@ struct CampaignFeed: Codable, Equatable, Sendable {
     }
 
     func ymd(for date: Date) -> String {
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+        CampaignDayWindow.ymd(for: date, timeZone: timeZone)
     }
 
     func contains(ymd: String) -> Bool {
-        guard let startKey = Self.normalizeYMD(start),
-              let endKey = Self.normalizeYMD(end),
-              let dayKey = Self.normalizeYMD(ymd)
-        else { return false }
-        return dayKey >= startKey && dayKey <= endKey
+        CampaignDayWindow.contains(ymd: ymd, start: start, end: end)
+    }
+
+    /// Calendar day of `date` in this feed's timezone is inside start…end.
+    func contains(_ date: Date) -> Bool {
+        contains(ymd: ymd(for: date))
     }
 
     func prompt(on date: Date) -> CampaignPrompt? {
@@ -112,17 +112,7 @@ struct CampaignFeed: Codable, Equatable, Sendable {
     }
 
     static func normalizeYMD(_ raw: String) -> String? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 10 else { return nil }
-        let prefix = String(trimmed.prefix(10))
-        let parts = prefix.split(separator: "-")
-        guard parts.count == 3,
-              parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
-              Int(parts[0]) != nil,
-              let month = Int(parts[1]), (1...12).contains(month),
-              let day = Int(parts[2]), (1...31).contains(day)
-        else { return nil }
-        return prefix
+        CampaignDayWindow.normalizeYMD(raw)
     }
 
     static func date(ymd: String, timeZone: TimeZone, hour: Int) -> Date? {
@@ -268,6 +258,14 @@ final class CampaignService {
     var canClaimSixFor2026: Bool {
         guard feed?.isSixFor2026 == true else { return false }
         return (daysSent ?? 0) >= progressTotal && hasFavoriteNonprofit && finisherRank == nil
+    }
+
+    /// Post-accept Six for '26 card. True only while the loaded feed is
+    /// six-for-2026 and the UI clock's calendar day sits inside that feed's
+    /// inclusive start…end (America/New_York on the shipped December window).
+    var isSixFor2026WindowActive: Bool {
+        guard let feed, feed.isSixFor2026 else { return false }
+        return feed.contains(uiClockDate())
     }
 
     /// Prompt for the UI clock: the debug override in DEBUG, otherwise now.

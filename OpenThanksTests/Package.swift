@@ -60,9 +60,13 @@ let package = Package(
             name: "PendingShareInviteCopy",
             path: "Sources/PendingShareInviteCopy"
         ),
+        .target(
+            name: "CampaignWindow",
+            path: "Sources/CampaignWindow"
+        ),
         .testTarget(
             name: "ComposeDraftTests",
-            dependencies: ["ComposeDraft", "PasskeySignIn", "OAuthCallbackGate", "ReviewPrompt", "CampaignPush", "PostAcceptPrompt", "StreakMath", "CampaignPrompt", "CalendarPrompt", "FirstThanksPrompt", "HeartCountDisplay", "AppreciationSubmit", "ComposeOpenCopy", "PendingShareInviteCopy"],
+            dependencies: ["ComposeDraft", "PasskeySignIn", "OAuthCallbackGate", "ReviewPrompt", "CampaignPush", "PostAcceptPrompt", "StreakMath", "CampaignPrompt", "CalendarPrompt", "FirstThanksPrompt", "HeartCountDisplay", "AppreciationSubmit", "ComposeOpenCopy", "PendingShareInviteCopy", "CampaignWindow"],
             path: ".",
             exclude: ["Sources", ".build"],
             sources: [
@@ -80,6 +84,7 @@ let package = Package(
                 "AppreciationSubmitTrackingTests.swift",
                 "ComposeOpenCopyTests.swift",
                 "PendingShareInviteCopyTests.swift",
+                "SixFor2026PayItForwardTests.swift",
             ]
         ),
     ]
