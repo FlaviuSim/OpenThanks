@@ -294,8 +294,8 @@ function composeAlert(payload: PushRequest): {
       };
     case "heart_received":
       return {
-        title: "❤️ Someone hearted your appreciation",
-        body: "A little more kindness came your way.",
+        title: "❤️ Someone hearted a thank-you you're part of",
+        body: "Open OpenThanks to see who.",
         data,
       };
     case "competition_winner":

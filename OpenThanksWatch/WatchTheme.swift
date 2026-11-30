@@ -1,5 +1,18 @@
 import SwiftUI
 
+/// Stacked OPENTHANKS wordmark (Jonny #05). Same asset as iOS `BrandWordmark`.
+struct WatchBrandWordmark: View {
+    var height: CGFloat = 16
+
+    var body: some View {
+        Image("BrandWordmark")
+            .resizable()
+            .scaledToFit()
+            .frame(height: height)
+            .accessibilityLabel("OpenThanks")
+    }
+}
+
 /// Jonny #05 brand palette for watchOS — matches iOS `Theme` / brand packet.
 enum WatchTheme {
     /// Logo, hearts, large accents. #F65601

@@ -30,7 +30,6 @@ struct DeliverAppreciationView: View {
     @State private var savingRecipient = false
     @State private var savingVisibility = false
     @State private var error: String?
-    @State private var copied = false
     @State private var showEnjoymentPrompt = false
     @State private var systemSharePayload: SystemSharePayload?
     /// Queued until the system share sheet dismisses (SwiftUI allows one sheet).
@@ -234,25 +233,6 @@ struct DeliverAppreciationView: View {
                 .textCase(.uppercase)
                 .tracking(0.4)
                 .padding(.leading, 4)
-
-            Button {
-                UIPasteboard.general.string = shareURL.absoluteString
-                trackShareTap(button: "copy_link", channel: "copy_link")
-                withAnimation(.easeInOut(duration: 0.2)) { copied = true }
-                Task {
-                    try? await Task.sleep(for: .seconds(2))
-                    withAnimation(.easeInOut(duration: 0.2)) { copied = false }
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: copied ? "checkmark" : "link")
-                        .font(.system(size: 15, weight: .bold))
-                    Text(copied ? "Link Copied!" : "Copy Your Appreciation Link")
-                }
-            }
-            .buttonStyle(CTAButtonStyle())
-            .sensoryFeedback(.success, trigger: copied)
-            .accessibilityHint("Copies the link to accept so you can paste it anywhere")
 
             VStack(spacing: 10) {
                 ShareActionRow(

@@ -159,11 +159,11 @@ struct ShareComposeRoot: View {
     private func content(_ draft: ShareInboxParser.Draft) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 8) {
-                Image(systemName: "heart.fill")
-                    .foregroundStyle(SharePalette.coral)
-                Text("OpenThanks")
-                    .font(.system(size: 15, weight: .semibold, design: .serif))
-                    .foregroundStyle(SharePalette.coral)
+                Image("BrandWordmark")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 22)
+                    .accessibilityLabel("OpenThanks")
                 Spacer()
                 Button("Cancel", action: onCancel)
                     .font(.system(size: 15, weight: .medium))

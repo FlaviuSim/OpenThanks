@@ -1634,7 +1634,12 @@ enum GratitudeService {
         return (count, ordered, userIds)
     }
 
-    static func heart(gratitudeId: UUID, userId: UUID, authorId: UUID) async throws {
+    static func heart(
+        gratitudeId: UUID,
+        userId: UUID,
+        authorId: UUID,
+        recipientId: UUID? = nil
+    ) async throws {
         do {
             try await supabase.from("hearts")
                 .insert(["gratitude_id": gratitudeId.uuidString,
@@ -1647,10 +1652,16 @@ enum GratitudeService {
             throw error
         }
 
-        // Notify the author (skip self-hearts).
-        if authorId != userId {
+        // Notify author + recipient (skip the hearter). DB trigger also covers
+        // this; client insert stays for environments before the migration lands.
+        var notifyIds: [UUID] = []
+        if authorId != userId { notifyIds.append(authorId) }
+        if let recipientId, recipientId != userId, recipientId != authorId {
+            notifyIds.append(recipientId)
+        }
+        for target in notifyIds {
             await insertNotification(
-                userId: authorId,
+                userId: target,
                 type: "heart_received",
                 gratitudeId: gratitudeId,
                 fromUserId: userId
@@ -1676,15 +1687,18 @@ enum GratitudeService {
     // MARK: Notifications
 
     /// Best-effort insert — never fails the calling action.
-    /// Dedupes `gratitude_pending` (same recipient + post) and `heart_received`
-    /// (same hearter + post) so repeat link/heart actions don't spam the inbox.
+    /// Dedupes `gratitude_pending` / `gratitude_received` (same recipient + post)
+    /// and `heart_received` (same hearter + post) so repeats don't spam the inbox.
     private static func insertNotification(
         userId: UUID,
         type: String,
         gratitudeId: UUID,
         fromUserId: UUID
     ) async {
-        if type == "gratitude_pending" || type == "heart_received" {
+        if type == "gratitude_pending"
+            || type == "gratitude_received"
+            || type == "heart_received"
+        {
             struct IdRow: Decodable { let id: UUID }
             var query = supabase.from("notifications")
                 .select("id")

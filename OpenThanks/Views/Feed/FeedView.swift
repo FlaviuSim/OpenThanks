@@ -420,13 +420,15 @@ struct FeedView: View {
                 captureHomeView(reason: "foreground")
             }
             refreshLocalFirstThanksSuggestions()
-            // Home stays mounted across tabs/background — reload when stale so
-            // pull-to-refresh isn't the only way to see new posts.
+            // Home stays mounted across background — always reload when returning
+            // (stale timestamps alone were easy to miss; World could sit frozen).
             if returning, isSelected {
                 Task { await softRefreshIfStale(reason: "foreground") }
             }
         case .background:
             homeWasBackgrounded = true
+            // Force the next foreground/tab soft-refresh to hit the network.
+            invalidateFeedFreshness()
             appVisits.noteActivity()
         case .inactive:
             appVisits.noteActivity()
@@ -1575,26 +1577,42 @@ struct FeedView: View {
         }
     }
 
+    private func invalidateFeedFreshness() {
+        personalLastLoadedAt = nil
+        worldLastLoadedAt = nil
+    }
+
     private func isFeedStale(_ target: Scope) -> Bool {
         guard let last = lastLoadedAt(for: target) else { return true }
         return Date().timeIntervalSince(last) >= Self.feedStaleAfter
     }
 
-    /// Tab / foreground: reload the visible feed when stale; otherwise just pending cards.
+    private func isLoadedOnce(_ target: Scope) -> Bool {
+        target == .personal ? personalLoadedOnce : worldLoadedOnce
+    }
+
+    /// Tab / foreground refresh. Foreground always reloads the visible feed and
+    /// catches up the other feed so World doesn’t lag My Feed after a long absence.
     private func softRefreshIfStale(reason: String) async {
         let target = scope
-        let loadedOnce = target == .personal ? personalLoadedOnce : worldLoadedOnce
-        if loadedOnce, isFeedStale(target) {
+        let forceVisible = reason == "foreground"
+        let loadedOnce = isLoadedOnce(target)
+
+        if forceVisible || !loadedOnce || isFeedStale(target) {
             await load(for: target)
-            return
+        } else {
+            await refreshPendingAccept(reason: reason)
         }
-        await refreshPendingAccept(reason: reason)
+
+        let other: Scope = target == .personal ? .world : .personal
+        guard isLoadedOnce(other), forceVisible || isFeedStale(other) else { return }
+        await load(for: other)
     }
 
     private func prefetchOpposite(of current: Scope) async {
         let other: Scope = current == .personal ? .world : .personal
-        let alreadyLoaded = other == .personal ? personalLoadedOnce : worldLoadedOnce
-        guard !alreadyLoaded else { return }
+        let alreadyLoaded = isLoadedOnce(other)
+        guard !alreadyLoaded || isFeedStale(other) else { return }
         await load(for: other)
     }
 
@@ -1854,7 +1872,12 @@ struct FeedView: View {
                 if wasHearted {
                     try await GratitudeService.unheart(gratitudeId: item.id, userId: userId)
                 } else {
-                    try await GratitudeService.heart(gratitudeId: item.id, userId: userId, authorId: item.authorId)
+                    try await GratitudeService.heart(
+                        gratitudeId: item.id,
+                        userId: userId,
+                        authorId: item.authorId,
+                        recipientId: item.recipientId
+                    )
                 }
             } catch {
                 // Revert on failure

@@ -2986,7 +2986,6 @@ struct SuccessView: View {
 
     @Environment(AuthService.self) private var auth
     @Environment(\.openURL) private var openURL
-    @State private var copied = false
     @State private var showEnjoymentPrompt = false
     @State private var systemSharePayload: SystemSharePayload?
     /// Queued until the system share sheet dismisses (SwiftUI allows one sheet).
@@ -3033,9 +3032,6 @@ struct SuccessView: View {
                     .padding(.bottom, 28)
 
                 VStack(spacing: 20) {
-                    primaryCopyButton
-                        .softNoteReveal(delay: 0.02)
-
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Send them the link")
                             .font(Theme.body(13, weight: .semibold))
@@ -3209,27 +3205,6 @@ struct SuccessView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 28)
-    }
-
-    private var primaryCopyButton: some View {
-        Button {
-            UIPasteboard.general.string = shareURL.absoluteString
-            trackShareTap(button: "copy_link", channel: "copy_link")
-            withAnimation(.easeInOut(duration: 0.2)) { copied = true }
-            Task {
-                try? await Task.sleep(for: .seconds(2))
-                withAnimation(.easeInOut(duration: 0.2)) { copied = false }
-            }
-        } label: {
-            HStack(spacing: 8) {
-                Image(systemName: copied ? "checkmark" : "link")
-                    .font(.system(size: 15, weight: .bold))
-                Text(copied ? "Link Copied!" : "Copy Your Appreciation Link")
-            }
-        }
-        .buttonStyle(CTAButtonStyle())
-        .sensoryFeedback(.success, trigger: copied)
-        .accessibilityHint("Copies the link to accept so you can paste it anywhere")
     }
 
     private func trackShareScreenViewIfNeeded() {
