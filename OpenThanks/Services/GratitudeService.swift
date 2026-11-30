@@ -1600,16 +1600,28 @@ enum GratitudeService {
         return Set(rows.map(\.gratitude_id))
     }
 
-    /// Record that the signed-in user opened an appreciation (seen-by list).
+    /// In-process dedupe so feed scroll + detail open don't spam the RPC.
+    private static var recordedViewIds = Set<UUID>()
+    private static let recordedViewLock = NSLock()
+
+    /// Record that the signed-in user saw an appreciation (detail or feed).
     /// Authors viewing their own note are skipped (RPC + local guard). Safe to retry.
     static func recordView(gratitudeId: UUID, userId: UUID, authorId: UUID) async {
         guard userId != authorId else { return }
+        recordedViewLock.lock()
+        let already = recordedViewIds.contains(gratitudeId)
+        if !already { recordedViewIds.insert(gratitudeId) }
+        recordedViewLock.unlock()
+        if already { return }
         do {
             try await supabase
                 .rpc("record_appreciation_view", params: ["p_gratitude_id": gratitudeId.uuidString])
                 .execute()
         } catch {
-            // Non-fatal — analytics still fire; list just lags until next open.
+            // Allow a later retry (feed → detail) if this attempt failed.
+            recordedViewLock.lock()
+            recordedViewIds.remove(gratitudeId)
+            recordedViewLock.unlock()
             if !error.isCancellation {
                 print("[views] record failed: \(error.localizedDescription)")
             }

@@ -2096,6 +2096,7 @@ struct GratitudeCard: View {
         }
         .onChange(of: gratitude.id) { _, _ in
             liveHeartCount = 0
+            recordFeedSeenIfNeeded()
         }
         .onChange(of: gratitude.heartCount) { _, newCount in
             // Must follow unheart down — a one-way max left the name row stuck on.
@@ -2109,6 +2110,22 @@ struct GratitudeCard: View {
             if !hearted, liveHeartCount > gratitude.heartCount {
                 liveHeartCount = gratitude.heartCount
             }
+        }
+        .onAppear {
+            recordFeedSeenIfNeeded()
+        }
+    }
+
+    /// Feed impression counts as “seen by” for the author/recipient list.
+    private func recordFeedSeenIfNeeded() {
+        guard let userId = auth.userId else { return }
+        guard userId != gratitude.authorId else { return }
+        Task {
+            await GratitudeService.recordView(
+                gratitudeId: gratitude.id,
+                userId: userId,
+                authorId: gratitude.authorId
+            )
         }
     }
 
