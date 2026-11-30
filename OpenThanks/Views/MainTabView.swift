@@ -119,6 +119,15 @@ struct MainTabView: View {
             SettingsView()
                 .syncAppAppearance()
         }
+        .onChange(of: auth.state) { _, state in
+            // If auth flips while Settings is up, drop the sheet before the root
+            // swaps to guest browse (avoids stacked presentation on logout).
+            if case .signedOut = state {
+                showProfileSettings = false
+                composeSheet = nil
+                permissionScheduler.clearPending()
+            }
+        }
         .sheet(isPresented: showPermissionPrompt) {
             permissionPromptSheet
         }

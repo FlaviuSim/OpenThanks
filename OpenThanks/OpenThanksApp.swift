@@ -451,7 +451,20 @@ struct RootView: View {
             showSignedOutFirstRunIntro = false
             return
         }
-        showSignedOutFirstRunIntro = !hasSeenOnboarding
+        let shouldShow = !hasSeenOnboarding
+        if !shouldShow {
+            showSignedOutFirstRunIntro = false
+            return
+        }
+        // Logout dismisses the Settings sheet first. Presenting this cover on the
+        // same turn stacks sheets ("only presenting a single sheet is supported").
+        guard !showSignedOutFirstRunIntro else { return }
+        SheetSequencer.presentAfterDismiss {
+            guard case .signedOut = auth.state else { return }
+            guard !hasSeenOnboarding else { return }
+            guard deepLinks.destination == nil else { return }
+            showSignedOutFirstRunIntro = true
+        }
     }
 
     private var homeGateTaskID: String {

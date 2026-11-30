@@ -275,8 +275,14 @@ struct SettingsView: View {
                     .foregroundStyle(Theme.textPrimary)
 
                     Button(role: .destructive) {
-                        dismiss()
-                        Task { await auth.signOut() }
+                        Task { @MainActor in
+                            // Settings is itself a sheet on Home. Sign out immediately
+                            // swaps the root to guest browse (+ optional first-run cover)
+                            // while this sheet is still dismissing → stacked-sheet warning.
+                            dismiss()
+                            try? await Task.sleep(for: .milliseconds(500))
+                            await auth.signOut()
+                        }
                     } label: {
                         Text("Log Out").foregroundStyle(.red)
                     }
@@ -340,11 +346,12 @@ struct SettingsView: View {
     private func performDeleteAccount() async {
         deletingAccount = true
         deleteAccountError = nil
+        // Dismiss Settings first so delete→signOut doesn’t stack on this sheet.
+        dismiss()
+        try? await Task.sleep(for: .milliseconds(500))
         let ok = await auth.deleteAccount()
         deletingAccount = false
-        if ok {
-            dismiss()
-        } else {
+        if !ok {
             deleteAccountError = auth.errorMessage
                 ?? "Couldn't delete your account. Please try again or email founders@openthanks.com."
         }
