@@ -91,17 +91,17 @@ enum PendingShareInviteCopy {
             let greeting = hasName ? "Hey \(name!)! " : "Hey! "
             let kind = isPrivate ? "a private appreciation" : "an appreciation"
             return greeting
-                + "I wrote you \(kind) on OpenThanks 💛\(previewBit) You can read and accept it here:"
+                + "I wrote you \(kind) on OpenThanks 🧡\(previewBit) You can read and accept it here:"
         case .spanish:
             let greeting = hasName ? "¡Hola \(name!)! " : "¡Hola! "
             let kind = isPrivate ? "un agradecimiento privado" : "un agradecimiento"
             return greeting
-                + "Te escribí \(kind) en OpenThanks 💛\(previewBit) Puedes leerlo y aceptarlo aquí:"
+                + "Te escribí \(kind) en OpenThanks 🧡\(previewBit) Puedes leerlo y aceptarlo aquí:"
         case .french:
             let greeting = hasName ? "Salut \(name!) ! " : "Salut ! "
             let kind = isPrivate ? "une appréciation privée" : "une appréciation"
             return greeting
-                + "Je t’ai écrit \(kind) sur OpenThanks 💛\(previewBit) Tu peux la lire et l’accepter ici :"
+                + "Je t’ai écrit \(kind) sur OpenThanks 🧡\(previewBit) Tu peux la lire et l’accepter ici :"
         case .german:
             let greeting = hasName ? "Hey \(name!)! " : "Hey! "
             let kind = isPrivate ? "eine private Wertschätzung" : "eine Wertschätzung"
@@ -111,22 +111,22 @@ enum PendingShareInviteCopy {
             let greeting = hasName ? "Oi \(name!)! " : "Oi! "
             let kind = isPrivate ? "uma apreciação privada" : "uma apreciação"
             return greeting
-                + "Escrevi \(kind) para você no OpenThanks 💛\(previewBit) Você pode ler e aceitar aqui:"
+                + "Escrevi \(kind) para você no OpenThanks 🧡\(previewBit) Você pode ler e aceitar aqui:"
         case .italian:
             let greeting = hasName ? "Ciao \(name!)! " : "Ciao! "
             let kind = isPrivate ? "un apprezzamento privato" : "un apprezzamento"
             return greeting
-                + "Ti ho scritto \(kind) su OpenThanks 💛\(previewBit) Puoi leggerlo e accettarlo qui:"
+                + "Ti ho scritto \(kind) su OpenThanks 🧡\(previewBit) Puoi leggerlo e accettarlo qui:"
         case .romanian:
             let greeting = hasName ? "Salut \(name!)! " : "Salut! "
             let kind = isPrivate ? "o apreciere privată" : "o apreciere"
             return greeting
-                + "Ți-am scris \(kind) pe OpenThanks 💛\(previewBit) Poți citi și accepta aici:"
+                + "Ți-am scris \(kind) pe OpenThanks 🧡\(previewBit) Poți citi și accepta aici:"
         case .dutch:
             let greeting = hasName ? "Hoi \(name!)! " : "Hoi! "
             let kind = isPrivate ? "een privé waardering" : "een waardering"
             return greeting
-                + "Ik schreef je \(kind) op OpenThanks 💛\(previewBit) Je kunt het hier lezen en accepteren:"
+                + "Ik schreef je \(kind) op OpenThanks 🧡\(previewBit) Je kunt het hier lezen en accepteren:"
         }
     }
 
