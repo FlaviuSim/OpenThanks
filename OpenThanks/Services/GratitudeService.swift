@@ -1600,34 +1600,13 @@ enum GratitudeService {
         return Set(rows.map(\.gratitude_id))
     }
 
-    private struct AppreciationViewUpsert: Encodable {
-        let gratitudeId: UUID
-        let userId: UUID
-        let lastViewedAt: String
-        enum CodingKeys: String, CodingKey {
-            case gratitudeId = "gratitude_id"
-            case userId = "user_id"
-            case lastViewedAt = "last_viewed_at"
-        }
-    }
-
     /// Record that the signed-in user opened an appreciation (seen-by list).
-    /// Authors viewing their own note are skipped. Safe to call repeatedly.
+    /// Authors viewing their own note are skipped (RPC + local guard). Safe to retry.
     static func recordView(gratitudeId: UUID, userId: UUID, authorId: UUID) async {
         guard userId != authorId else { return }
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let now = formatter.string(from: Date())
         do {
-            try await supabase.from("appreciation_views")
-                .upsert(
-                    AppreciationViewUpsert(
-                        gratitudeId: gratitudeId,
-                        userId: userId,
-                        lastViewedAt: now
-                    ),
-                    onConflict: "gratitude_id,user_id"
-                )
+            try await supabase
+                .rpc("record_appreciation_view", params: ["p_gratitude_id": gratitudeId.uuidString])
                 .execute()
         } catch {
             // Non-fatal — analytics still fire; list just lags until next open.
