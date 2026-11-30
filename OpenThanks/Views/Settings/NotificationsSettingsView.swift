@@ -863,7 +863,8 @@ struct NotificationsSettingsView: View {
         deletingCalendarData = true
         defer { deletingCalendarData = false }
         do {
-            try await CalendarServerAPI.disconnect()
+            // Hard wipe — disconnect alone keeps events for a later reconnect.
+            try await CalendarServerAPI.disconnect(wipe: true)
             CalendarServerSyncConsent.revoke()
             UserDefaults.standard.removeObject(forKey: "appleCalendarHistoryUploader.lastDoneAt")
             await GoogleCalendarAuth.disconnect()

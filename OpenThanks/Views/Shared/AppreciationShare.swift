@@ -204,10 +204,7 @@ struct AppreciationShareCardView: View {
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 2)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Text("OpenThanks")
-                .font(.system(size: 22, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white.opacity(0.9))
-                .tracking(1.2)
+            BrandWordmark(height: 36)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -217,10 +214,7 @@ struct AppreciationShareCardView: View {
         let quoteFontSize = posterQuoteFontSize(for: fullMessage.count)
 
         return VStack(alignment: .leading, spacing: 0) {
-            Text("OpenThanks")
-                .font(.system(size: 44, weight: .bold, design: .rounded))
-                .foregroundStyle(.white)
-                .tracking(0.5)
+            BrandWordmark(height: 72)
 
             Rectangle()
                 .fill(coral)

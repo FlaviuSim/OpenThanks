@@ -655,7 +655,12 @@ struct GratitudeDetailView: View {
                 if wasHearted {
                     try await GratitudeService.unheart(gratitudeId: gratitude.id, userId: userId)
                 } else {
-                    try await GratitudeService.heart(gratitudeId: gratitude.id, userId: userId, authorId: gratitude.authorId)
+                    try await GratitudeService.heart(
+                        gratitudeId: gratitude.id,
+                        userId: userId,
+                        authorId: gratitude.authorId,
+                        recipientId: gratitude.recipientId
+                    )
                 }
             } catch {
                 isHearted = wasHearted

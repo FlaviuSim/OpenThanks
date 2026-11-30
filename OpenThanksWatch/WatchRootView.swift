@@ -23,9 +23,7 @@ struct WatchRootView: View {
 
     private var signedOut: some View {
         VStack(spacing: 12) {
-            Image(systemName: "heart.fill")
-                .font(.system(size: 30, weight: .semibold))
-                .foregroundStyle(WatchTheme.brand)
+            WatchBrandWordmark(height: 28)
             Text("Sign in on iPhone")
                 .font(.system(.headline, design: .rounded))
                 .multilineTextAlignment(.center)
@@ -35,7 +33,6 @@ struct WatchRootView: View {
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 8)
-        .navigationTitle("OpenThanks")
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -82,16 +79,7 @@ struct WatchRecordView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                HStack(spacing: 4) {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(WatchTheme.brand)
-                    Text("OpenThanks")
-                        .font(.system(size: 13, weight: .semibold, design: .rounded))
-                        .foregroundStyle(WatchTheme.brand)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel("OpenThanks")
+                WatchBrandWordmark(height: 14)
             }
         }
         .onAppear {

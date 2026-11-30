@@ -211,13 +211,15 @@ enum CalendarServerAPI {
         _ = try? await URLSession.shared.data(for: request)
     }
 
-    static func disconnect(provider: String? = nil) async throws {
+    /// Soft-disconnect (keeps synced events for reconnect) or hard wipe.
+    /// - `wipe: true` — Settings “Delete calendar data” (events/people/tokens gone)
+    /// - otherwise — clear credentials only; history stays on the server
+    static func disconnect(provider: String? = nil, wipe: Bool = false) async throws {
         var request = try await authorizedRequest(path: "api/calendar/disconnect", method: "POST")
-        if let provider {
-            request.httpBody = try JSONSerialization.data(withJSONObject: ["provider": provider])
-        } else {
-            request.httpBody = Data("{}".utf8)
-        }
+        var body: [String: Any] = [:]
+        if let provider { body["provider"] = provider }
+        if wipe { body["wipe"] = true }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             let message = (try? JSONDecoder().decode([String: String].self, from: data))?["error"]

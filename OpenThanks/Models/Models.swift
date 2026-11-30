@@ -396,7 +396,7 @@ struct AppNotification: Codable, Identifiable, Hashable {
         case "gratitude_received":
             return "✅ accepted your appreciation"
         case "heart_received", "heart", "reaction":
-            return "❤️ hearted your appreciation"
+            return "❤️ hearted a thank-you you're part of"
         case "gratitude_friday":
             let date = createdAt ?? Date()
             let prompt = FridayPrompts.prompt(for: date)

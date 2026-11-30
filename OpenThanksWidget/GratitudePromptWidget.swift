@@ -285,18 +285,12 @@ struct GratitudePromptView: View {
     }
 
     private var brandRow: some View {
-        HStack(spacing: 5) {
-            Image("BrandMark")
+        HStack(spacing: 0) {
+            Image("BrandWordmark")
                 .resizable()
                 .scaledToFit()
-                .frame(width: isLarge ? 16 : 13, height: isLarge ? 16 : 13)
-                .accessibilityHidden(true)
-            Text("OpenThanks")
-                .font(.system(size: isCompact ? 11 : (isLarge ? 14 : 12), weight: .semibold, design: .rounded))
-                .foregroundStyle(WidgetPalette.brand)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .allowsTightening(true)
+                .frame(height: isCompact ? 18 : (isLarge ? 24 : 20))
+                .accessibilityLabel("OpenThanks")
             Spacer(minLength: 0)
         }
     }

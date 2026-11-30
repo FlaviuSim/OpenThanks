@@ -49,13 +49,7 @@ struct StatsShareCardView: View {
 
             VStack(spacing: 0) {
                 HStack(spacing: 16) {
-                    Image(systemName: "heart.fill")
-                        .font(.system(size: 36, weight: .bold))
-                        .foregroundStyle(coral)
-                    Text("OpenThanks")
-                        .font(.system(size: 40, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                        .tracking(0.5)
+                    BrandWordmark(height: 56)
                     Spacer(minLength: 0)
                     if let avatar {
                         Image(uiImage: avatar)
