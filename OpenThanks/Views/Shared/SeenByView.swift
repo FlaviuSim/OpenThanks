@@ -7,6 +7,8 @@ struct SeenByView: View {
     /// Only author/recipient should enable this.
     var enabled: Bool = true
     var onOpenProfile: ((Profile) -> Void)? = nil
+    /// When set (feed rows), open via parent — avoid a `.sheet` on every card.
+    var onRequestList: (() -> Void)? = nil
 
     @Environment(AuthService.self) private var auth
     @Environment(\.openProfile) private var openProfileEnv
@@ -33,6 +35,10 @@ struct SeenByView: View {
                 .padding(.trailing, 6)
                 .contentShape(Rectangle())
                 .onTapGesture {
+                    if let onRequestList {
+                        onRequestList()
+                        return
+                    }
                     hostedOpenProfile = onOpenProfile ?? openProfileEnv
                     sheetDetent = .medium
                     showList = true
@@ -50,9 +56,11 @@ struct SeenByView: View {
             }
             await load()
         }
-        .sheet(isPresented: $showList) {
-            viewersSheet
-        }
+        .modifier(OptionalPeopleSheet(
+            isEnabled: onRequestList == nil,
+            isPresented: $showList,
+            content: { viewersSheet }
+        ))
     }
 
     @ViewBuilder

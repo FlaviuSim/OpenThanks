@@ -38,6 +38,9 @@ extension View {
             .navigationDestination(for: StatsRoute.self) { _ in
                 StatsView()
             }
+            .navigationDestination(for: PeopleListRoute.self) { route in
+                PeopleListRouteView(route: route)
+            }
     }
 }
 

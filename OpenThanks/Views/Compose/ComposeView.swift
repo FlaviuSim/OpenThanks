@@ -3145,7 +3145,11 @@ struct SuccessView: View {
         guard pendingEnjoymentPrompt else { return }
         pendingEnjoymentPrompt = false
         guard offerEnjoymentPrompt, EnjoymentPrompt.shouldPresent(for: gratitude) else { return }
-        showEnjoymentPrompt = true
+        // Wait for the share sheet dismiss animation — presenting immediately
+        // logs "only presenting a single sheet is supported".
+        SheetSequencer.presentAfterDismiss {
+            showEnjoymentPrompt = true
+        }
     }
 
     private func presentSystemShare(_ items: [Any]) {

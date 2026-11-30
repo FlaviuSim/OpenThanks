@@ -11,6 +11,9 @@ struct HeartedByView: View {
     var onOpenProfile: ((Profile) -> Void)? = nil
     /// Fired when the live hearters query returns a count (so the heart badge can catch up).
     var onCountResolved: ((Int) -> Void)? = nil
+    /// When set (feed rows), open the list via the parent instead of nesting a
+    /// `.sheet` on every card — SwiftUI only supports one sheet at a time.
+    var onRequestList: (() -> Void)? = nil
 
     @Environment(AuthService.self) private var auth
     @Environment(\.openProfile) private var openProfileEnv
@@ -55,6 +58,10 @@ struct HeartedByView: View {
                 .padding(.trailing, 6)
                 .contentShape(Rectangle())
                 .onTapGesture {
+                    if let onRequestList {
+                        onRequestList()
+                        return
+                    }
                     // Read the opener here, outside the sheet. The sheet does not
                     // reliably inherit `openProfile`.
                     hostedOpenProfile = onOpenProfile ?? openProfileEnv
@@ -87,9 +94,11 @@ struct HeartedByView: View {
         .task(id: gratitudeId) {
             await load()
         }
-        .sheet(isPresented: $showList) {
-            heartersSheet
-        }
+        .modifier(OptionalPeopleSheet(
+            isEnabled: onRequestList == nil,
+            isPresented: $showList,
+            content: { heartersSheet }
+        ))
     }
 
     /// Drop stale avatars/names immediately when the parent count falls (unheart).

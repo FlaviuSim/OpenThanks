@@ -93,6 +93,11 @@ struct FeedView: View {
     @State private var composeInspiredByName: String?
     @State private var composeInitialMessage: String?
     @State private var showPostAcceptCalendarConnect = false
+    /// One share sheet for the whole feed (not one per card).
+    @State private var feedSharePayload: SystemSharePayload?
+    @State private var feedShareGratitude: Gratitude?
+    /// Calendar connect after pay-it-forward — deferred so sheets don’t stack.
+    @State private var pendingPostAcceptCalendarConnect = false
     /// Once per session: if Personal has nothing, land on World instead.
     @State private var didAutoSwitchToWorld = false
     /// Bumped when auto-switching so the page `TabView` resyncs (iPad often
@@ -213,7 +218,12 @@ struct FeedView: View {
             FirstSendTip.markComposerOpened()
         }
         postRippleSheetPresented(false)
-        if shouldOfferPermissions {
+        if pendingPostAcceptCalendarConnect {
+            pendingPostAcceptCalendarConnect = false
+            SheetSequencer.presentAfterDismiss {
+                showPostAcceptCalendarConnect = true
+            }
+        } else if shouldOfferPermissions {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
                 PermissionPromptScheduler.shared.scheduleAfterAppreciation(source: "post_accept")
             }
@@ -278,7 +288,9 @@ struct FeedView: View {
                     },
                     onRequestCalendarConnect: {
                         payItForwardDidThank = true
-                        showPostAcceptCalendarConnect = true
+                        pendingPostAcceptCalendarConnect = true
+                        // Dismiss PIF first; calendar sheet opens after settle.
+                        payItForwardFromName = nil
                     },
                     onStartSixFor2026: {
                         payItForwardDidThank = true
@@ -303,6 +315,27 @@ struct FeedView: View {
                     countsTowardAutomaticCap: false
                 )
                 .syncAppAppearance()
+            }
+            .sheet(item: $feedSharePayload, onDismiss: {
+                feedShareGratitude = nil
+            }) { payload in
+                ActivityShareView(items: payload.items) { activityType in
+                    guard let gratitude = feedShareGratitude else { return }
+                    let voice = AppreciationShareVoice.resolve(
+                        gratitude: gratitude,
+                        userId: auth.userId
+                    )
+                    let content = AppreciationShareContent(gratitude: gratitude, voice: voice)
+                    Analytics.appreciationShared(
+                        appreciationId: gratitude.id,
+                        channel: SocialShare.analyticsChannel(for: activityType),
+                        voice: voice.rawValue,
+                        hasCard: false,
+                        hasPhoto: content.sharePhotoURL != nil,
+                        surface: "feed",
+                        buttonLabel: "system_share"
+                    )
+                }
             }
     }
 
@@ -1288,6 +1321,23 @@ struct FeedView: View {
             onOpenProfile: { path.append($0) },
             onHeartCountResolved: { count in
                 applyResolvedHeartCount(count, for: item.id, in: page, pageHearts: pageHearts)
+            },
+            onPresentShare: { payload in
+                feedShareGratitude = item
+                feedSharePayload = payload
+            },
+            onOpenHeartsList: {
+                path.append(
+                    PeopleListRoute(
+                        kind: .hearts,
+                        gratitudeId: item.id,
+                        heartCount: item.heartCount,
+                        viewerHasHearted: pageHearts.contains(item.id)
+                    )
+                )
+            },
+            onOpenSeenList: {
+                path.append(PeopleListRoute(kind: .seen, gratitudeId: item.id))
             }
         )
         .onAppear {
@@ -1915,6 +1965,10 @@ struct GratitudeCard: View {
     var onOpenProfile: ((Profile) -> Void)? = nil
     /// Keep the parent list’s embedded count in sync when hearters load a higher value.
     var onHeartCountResolved: ((Int) -> Void)? = nil
+    /// Parent-hosted share sheet (feed) — avoids a `.sheet` on every row.
+    var onPresentShare: ((SystemSharePayload) -> Void)? = nil
+    var onOpenHeartsList: (() -> Void)? = nil
+    var onOpenSeenList: (() -> Void)? = nil
     @Environment(AuthService.self) private var auth
 
     @State private var liveHeartCount = 0
@@ -2026,7 +2080,8 @@ struct GratitudeCard: View {
                             liveHeartCount = max(liveHeartCount, count)
                         }
                         onHeartCountResolved?(count)
-                    }
+                    },
+                    onRequestList: onOpenHeartsList
                 )
 
                 SeenByView(
@@ -2035,7 +2090,8 @@ struct GratitudeCard: View {
                         guard let userId = auth.userId else { return false }
                         return gratitude.authorId == userId || gratitude.recipientId == userId
                     }(),
-                    onOpenProfile: onOpenProfile
+                    onOpenProfile: onOpenProfile,
+                    onRequestList: onOpenSeenList
                 )
 
                 Spacer(minLength: 0)
@@ -2058,7 +2114,7 @@ struct GratitudeCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(preparingShare || systemSharePayload != nil)
+                .disabled(preparingShare || (onPresentShare == nil && systemSharePayload != nil))
                 .accessibilityLabel("Share")
 
                 AppreciationPrivacyMark(
@@ -2078,20 +2134,31 @@ struct GratitudeCard: View {
         .fullScreenCover(item: $fullScreenImageURL) { url in
             FullScreenImageView(url: url)
         }
-        .sheet(item: $systemSharePayload) { payload in
-            ActivityShareView(items: payload.items) { activityType in
-                let voice = AppreciationShareVoice.resolve(gratitude: gratitude, userId: auth.userId)
-                let content = AppreciationShareContent(gratitude: gratitude, voice: voice)
-                Analytics.appreciationShared(
-                    appreciationId: gratitude.id,
-                    channel: SocialShare.analyticsChannel(for: activityType),
-                    voice: voice.rawValue,
-                    // Feed share is link + caption (no 1080×1920 poster) for snappy UX.
-                    hasCard: false,
-                    hasPhoto: content.sharePhotoURL != nil,
-                    surface: "feed",
-                    buttonLabel: "system_share"
-                )
+        .background {
+            // Local share sheet only when the feed parent isn't hosting one.
+            if onPresentShare == nil {
+                Color.clear
+                    .sheet(item: $systemSharePayload) { payload in
+                        ActivityShareView(items: payload.items) { activityType in
+                            let voice = AppreciationShareVoice.resolve(
+                                gratitude: gratitude,
+                                userId: auth.userId
+                            )
+                            let content = AppreciationShareContent(
+                                gratitude: gratitude,
+                                voice: voice
+                            )
+                            Analytics.appreciationShared(
+                                appreciationId: gratitude.id,
+                                channel: SocialShare.analyticsChannel(for: activityType),
+                                voice: voice.rawValue,
+                                hasCard: false,
+                                hasPhoto: content.sharePhotoURL != nil,
+                                surface: "feed",
+                                buttonLabel: "system_share"
+                            )
+                        }
+                    }
             }
         }
         .onChange(of: gratitude.id) { _, _ in
@@ -2130,7 +2197,8 @@ struct GratitudeCard: View {
     }
 
     private func presentSystemShare() async {
-        guard !preparingShare, systemSharePayload == nil else { return }
+        guard !preparingShare else { return }
+        if onPresentShare == nil, systemSharePayload != nil { return }
         preparingShare = true
         defer { preparingShare = false }
         // Feed cards share caption + tappable link only — skip ImageRenderer poster
@@ -2139,7 +2207,12 @@ struct GratitudeCard: View {
         let content = AppreciationShareContent(gratitude: gratitude, voice: voice)
         let items = SocialShare.systemShareItems(content: content, cardImage: nil)
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        systemSharePayload = SystemSharePayload(items: items)
+        let payload = SystemSharePayload(items: items)
+        if let onPresentShare {
+            onPresentShare(payload)
+        } else {
+            systemSharePayload = payload
+        }
     }
 
     @ViewBuilder
