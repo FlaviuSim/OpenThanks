@@ -73,7 +73,7 @@ gratitude,thank you,appreciation,kindness,social,nonprofit,thanks,notes,friends
 Do **not** mention age gates, 18+, adult content, unrestricted media, or Apple Watch in What’s New / promotional text.
 
 ```
-Browse thank-yous without an account — sign in when you send or keep one. Warmer look on iPhone and iPad, smoother send and share, and a more reliable launch.
+Browse thank-yous without an account — sign in when you send or keep one. See when people you thank (or who thank you) view a note. Smoother logout, share, and Home search.
 
 Six for ’26 starts in December — thank six people who made your year. Open the event from the App Store or openthanks.com/six-for-26.
 ```
@@ -161,3 +161,5 @@ Complete in App Store Connect before submit:
 - [x] Accept-privately path narrowed on production (`supabase/migrations/20261014_accept_privately_accept_path_only.sql`)
 - [x] Apply `scripts/025_content_reports.sql` on production Supabase before shipping Report
 - [x] Deploy web `/api/report` to openthanks.com
+- [ ] Apply `supabase/migrations/20261129_appreciation_views.sql` + `20261130_appreciation_views_rls_fix.sql` on production before shipping seen-by
+- [ ] Confirm Product Interaction stays declared (feed/detail view impressions for parties)

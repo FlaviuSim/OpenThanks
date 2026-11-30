@@ -1357,17 +1357,6 @@ struct FeedView: View {
             }
         )
         .onAppear {
-            // Belt-and-suspenders with GratitudeCard — LazyVStack can skip a
-            // child onAppear when cells recycle during fast scroll.
-            if let userId = auth.userId, userId != item.authorId {
-                Task {
-                    await GratitudeService.recordView(
-                        gratitudeId: item.id,
-                        userId: userId,
-                        authorId: item.authorId
-                    )
-                }
-            }
             if isNearEnd {
                 Task { await loadMore(for: page) }
             }

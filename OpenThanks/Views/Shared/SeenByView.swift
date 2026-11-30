@@ -14,10 +14,13 @@ struct SeenByView: View {
     @State private var viewers: [Profile] = []
     @State private var count = 0
     @State private var loaded = false
-    @State private var lastLoadedAt: Date?
     @State private var showList = false
     @State private var hostedOpenProfile: ((Profile) -> Void)?
     @State private var sheetDetent: PresentationDetent = .medium
+
+    private var excludingId: UUID? {
+        auth.userId ?? auth.currentProfile?.id
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -47,6 +50,7 @@ struct SeenByView: View {
                 .accessibilityLabel(accessibilityLabel)
             }
         }
+        // Count-only on the card — full profiles load when the list opens.
         .task(id: "\(gratitudeId.uuidString)-\(enabled)") {
             guard enabled else {
                 loaded = true
@@ -54,15 +58,7 @@ struct SeenByView: View {
                 viewers = []
                 return
             }
-            await load(force: true)
-        }
-        // Feed cards can stay mounted across refresh; re-fetch when visible again
-        // (throttled — LazyVStack recycles fire onAppear often while scrolling).
-        .onAppear {
-            guard enabled else { return }
-            let stale = lastLoadedAt.map { Date().timeIntervalSince($0) > 12 } ?? true
-            guard stale else { return }
-            Task { await load(force: true) }
+            await loadCount()
         }
         .modifier(OptionalPeopleSheet(
             isEnabled: onRequestList == nil,
@@ -185,29 +181,42 @@ struct SeenByView: View {
             }
             .appDestinations()
             .environment(\.openProfile, hostedOpenProfile ?? onOpenProfile ?? openProfileEnv)
-            .task { await load(force: true) }
+            .task { await loadPeople() }
         }
         .presentationDetents([.medium, .large], selection: $sheetDetent)
         .presentationDragIndicator(.visible)
         .syncAppAppearance()
     }
 
-    private func load(force: Bool = false) async {
-        if !force, loaded { return }
+    private func loadCount() async {
+        do {
+            let next = try await GratitudeService.viewCount(
+                for: gratitudeId,
+                excluding: excludingId
+            )
+            guard !Task.isCancelled else { return }
+            count = next
+            loaded = true
+        } catch {
+            if !error.isCancellation {
+                loaded = true
+            }
+        }
+    }
+
+    private func loadPeople() async {
         do {
             let result = try await GratitudeService.viewers(
                 for: gratitudeId,
-                excluding: auth.userId ?? auth.currentProfile?.id
+                excluding: excludingId
             )
             guard !Task.isCancelled else { return }
             viewers = result.viewers
             count = result.count
             loaded = true
-            lastLoadedAt = Date()
         } catch {
             if !error.isCancellation {
                 loaded = true
-                lastLoadedAt = Date()
             }
         }
     }

@@ -1625,10 +1625,26 @@ enum GratitudeService {
         } catch {
             // Allow a later retry (feed → detail) if this attempt failed.
             await recordedViews.release(gratitudeId)
+            #if DEBUG
             if !error.isCancellation {
                 print("[views] record failed for \(gratitudeId.uuidString): \(error.localizedDescription)")
             }
+            #endif
         }
+    }
+
+    /// Lightweight eye-count for feed cards — no profile fetches.
+    static func viewCount(
+        for gratitudeId: UUID,
+        excluding viewerId: UUID? = nil
+    ) async throws -> Int {
+        var query = supabase.from("appreciation_views")
+            .select("id", head: true, count: .exact)
+            .eq("gratitude_id", value: gratitudeId)
+        if let viewerId {
+            query = query.neq("user_id", value: viewerId.uuidString)
+        }
+        return try await query.execute().count ?? 0
     }
 
     /// People who viewed an appreciation (author/recipient only via RLS),
