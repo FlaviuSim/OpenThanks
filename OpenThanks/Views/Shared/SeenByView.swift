@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Subtle “Seen by …” avatar stack for the author/recipient — mirrors
-/// `HeartedByView`, but private to the parties on the appreciation.
+/// Compact eye + count for author/recipient — keeps room for hearted-by names.
 struct SeenByView: View {
     let gratitudeId: UUID
     /// Only author/recipient should enable this.
@@ -22,17 +21,17 @@ struct SeenByView: View {
     var body: some View {
         VStack(spacing: 0) {
             if enabled, loaded, count > 0 {
-                HStack(spacing: 8) {
-                    avatarStack
-                    if let summary {
-                        Text(summary)
-                            .font(Theme.body(12, weight: .medium))
-                            .foregroundStyle(Theme.textSecondary)
-                            .lineLimit(1)
-                    }
+                HStack(spacing: 3) {
+                    Image(systemName: "eye")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Theme.textTertiary)
+                    Text("\(count)")
+                        .font(Theme.body(12, weight: .medium))
+                        .foregroundStyle(Theme.textTertiary)
+                        .monospacedDigit()
                 }
                 .padding(.vertical, 4)
-                .padding(.trailing, 6)
+                .padding(.horizontal, 2)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     if let onRequestList {
@@ -61,40 +60,6 @@ struct SeenByView: View {
             isPresented: $showList,
             sheetContent: { viewersSheet }
         ))
-    }
-
-    @ViewBuilder
-    private var avatarStack: some View {
-        let preview = Array(viewers.prefix(3))
-        if preview.isEmpty {
-            ZStack {
-                Circle()
-                    .fill(Theme.surfaceRaised)
-                    .frame(width: 26, height: 26)
-                Image(systemName: "eye")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.textTertiary)
-            }
-        } else {
-            HStack(spacing: -8) {
-                ForEach(Array(preview.enumerated()), id: \.element.id) { _, person in
-                    AvatarView(profile: person, size: 26)
-                        .overlay(Circle().strokeBorder(Theme.surface, lineWidth: 2))
-                }
-            }
-        }
-    }
-
-    private var summary: String? {
-        let preview = Array(viewers.prefix(3))
-        guard !preview.isEmpty else { return nil }
-        if preview.count == 1 {
-            return "Seen by \(preview[0].firstName)"
-        }
-        if preview.count >= 2, count == 2 {
-            return "Seen by \(preview[0].firstName) and \(preview[1].firstName)"
-        }
-        return "Seen by \(preview[0].firstName) and \(count - 1) others"
     }
 
     private var accessibilityLabel: String {

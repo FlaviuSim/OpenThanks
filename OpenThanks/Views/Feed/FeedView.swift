@@ -93,9 +93,6 @@ struct FeedView: View {
     @State private var composeInspiredByName: String?
     @State private var composeInitialMessage: String?
     @State private var showPostAcceptCalendarConnect = false
-    /// One share sheet for the whole feed (not one per card).
-    @State private var feedSharePayload: SystemSharePayload?
-    @State private var feedShareGratitude: Gratitude?
     /// Calendar connect after pay-it-forward — deferred so sheets don’t stack.
     @State private var pendingPostAcceptCalendarConnect = false
     /// Once per session: if Personal has nothing, land on World instead.
@@ -315,27 +312,6 @@ struct FeedView: View {
                     countsTowardAutomaticCap: false
                 )
                 .syncAppAppearance()
-            }
-            .sheet(item: $feedSharePayload, onDismiss: {
-                feedShareGratitude = nil
-            }) { payload in
-                ActivityShareView(items: payload.items) { activityType in
-                    guard let gratitude = feedShareGratitude else { return }
-                    let voice = AppreciationShareVoice.resolve(
-                        gratitude: gratitude,
-                        userId: auth.userId
-                    )
-                    let content = AppreciationShareContent(gratitude: gratitude, voice: voice)
-                    Analytics.appreciationShared(
-                        appreciationId: gratitude.id,
-                        channel: SocialShare.analyticsChannel(for: activityType),
-                        voice: voice.rawValue,
-                        hasCard: false,
-                        hasPhoto: content.sharePhotoURL != nil,
-                        surface: "feed",
-                        buttonLabel: "system_share"
-                    )
-                }
             }
     }
 
@@ -1322,10 +1298,6 @@ struct FeedView: View {
             onHeartCountResolved: { count in
                 applyResolvedHeartCount(count, for: item.id, in: page, pageHearts: pageHearts)
             },
-            onPresentShare: { payload in
-                feedShareGratitude = item
-                feedSharePayload = payload
-            },
             onOpenHeartsList: {
                 path.append(
                     PeopleListRoute(
@@ -1965,16 +1937,12 @@ struct GratitudeCard: View {
     var onOpenProfile: ((Profile) -> Void)? = nil
     /// Keep the parent list’s embedded count in sync when hearters load a higher value.
     var onHeartCountResolved: ((Int) -> Void)? = nil
-    /// Parent-hosted share sheet (feed) — avoids a `.sheet` on every row.
-    var onPresentShare: ((SystemSharePayload) -> Void)? = nil
     var onOpenHeartsList: (() -> Void)? = nil
     var onOpenSeenList: (() -> Void)? = nil
     @Environment(AuthService.self) private var auth
 
     @State private var liveHeartCount = 0
     @State private var fullScreenImageURL: URL?
-    @State private var preparingShare = false
-    @State private var systemSharePayload: SystemSharePayload?
 
     private var shownHeartCount: Int {
         HeartCountDisplay.resolve(
@@ -2096,27 +2064,6 @@ struct GratitudeCard: View {
 
                 Spacer(minLength: 0)
 
-                Button {
-                    Task { await presentSystemShare() }
-                } label: {
-                    Group {
-                        if preparingShare && systemSharePayload == nil {
-                            ProgressView()
-                                .controlSize(.small)
-                                .tint(Theme.primary)
-                        } else {
-                            Image(systemName: "square.and.arrow.up")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(Theme.textSecondary)
-                        }
-                    }
-                    .frame(width: 32, height: 32)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(preparingShare || (onPresentShare == nil && systemSharePayload != nil))
-                .accessibilityLabel("Share")
-
                 AppreciationPrivacyMark(
                     visibility: gratitude.visibility,
                     acceptedAsPrivate: gratitude.acceptedAsPrivate
@@ -2133,33 +2080,6 @@ struct GratitudeCard: View {
         }
         .fullScreenCover(item: $fullScreenImageURL) { url in
             FullScreenImageView(url: url)
-        }
-        .background {
-            // Local share sheet only when the feed parent isn't hosting one.
-            if onPresentShare == nil {
-                Color.clear
-                    .sheet(item: $systemSharePayload) { payload in
-                        ActivityShareView(items: payload.items) { activityType in
-                            let voice = AppreciationShareVoice.resolve(
-                                gratitude: gratitude,
-                                userId: auth.userId
-                            )
-                            let content = AppreciationShareContent(
-                                gratitude: gratitude,
-                                voice: voice
-                            )
-                            Analytics.appreciationShared(
-                                appreciationId: gratitude.id,
-                                channel: SocialShare.analyticsChannel(for: activityType),
-                                voice: voice.rawValue,
-                                hasCard: false,
-                                hasPhoto: content.sharePhotoURL != nil,
-                                surface: "feed",
-                                buttonLabel: "system_share"
-                            )
-                        }
-                    }
-            }
         }
         .onChange(of: gratitude.id) { _, _ in
             liveHeartCount = 0
@@ -2193,25 +2113,6 @@ struct GratitudeCard: View {
                 userId: userId,
                 authorId: gratitude.authorId
             )
-        }
-    }
-
-    private func presentSystemShare() async {
-        guard !preparingShare else { return }
-        if onPresentShare == nil, systemSharePayload != nil { return }
-        preparingShare = true
-        defer { preparingShare = false }
-        // Feed cards share caption + tappable link only — skip ImageRenderer poster
-        // work (and photo download) so the sheet opens immediately.
-        let voice = AppreciationShareVoice.resolve(gratitude: gratitude, userId: auth.userId)
-        let content = AppreciationShareContent(gratitude: gratitude, voice: voice)
-        let items = SocialShare.systemShareItems(content: content, cardImage: nil)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        let payload = SystemSharePayload(items: items)
-        if let onPresentShare {
-            onPresentShare(payload)
-        } else {
-            systemSharePayload = payload
         }
     }
 
