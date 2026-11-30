@@ -18,7 +18,7 @@ let supabase = SupabaseClient(
 
 @Observable
 final class AuthService {
-    enum State { case loading, signedOut, signedIn(UUID) }
+    enum State: Equatable { case loading, signedOut, signedIn(UUID) }
 
     private static let profileCacheKey = "cachedProfile.v1"
 
