@@ -1642,7 +1642,7 @@ enum GratitudeService {
             .select("id", head: true, count: .exact)
             .eq("gratitude_id", value: gratitudeId)
         if let viewerId {
-            query = query.neq("user_id", value: viewerId.uuidString)
+            query = query.neq("user_id", value: viewerId)
         }
         return try await query.execute().count ?? 0
     }
