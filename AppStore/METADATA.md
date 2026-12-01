@@ -72,10 +72,10 @@ gratitude,thank you,appreciation,kindness,social,nonprofit,thanks,notes,friends
 
 Do **not** mention age gates, 18+, adult content, unrestricted media, or Apple Watch in What’s New / promotional text.
 
-```
-Browse thank-yous without an account — sign in when you send or keep one. See when people you thank (or who thank you) view a note. Smoother logout, share, and Home search.
+Based on commits since **1.10 (2)** (`e2bfbbe` → current). Do not recycle prior What’s New lines.
 
-Six for ’26 starts in December — thank six people who made your year. Open the event from the App Store or openthanks.com/six-for-26.
+```
+See when people view thank-yous you send or receive — including when they see them in the feed. Calendar suggestions skip you (and your other emails). Cleaner share options after you create a note, plus smoother logout and sheets.
 ```
 
 
