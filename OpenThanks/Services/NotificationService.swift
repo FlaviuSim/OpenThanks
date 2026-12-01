@@ -356,7 +356,8 @@ enum NotificationService {
     static func refreshCalendarGratitudeNudgeIfEnabled(
         _ enabled: Bool,
         authorId: UUID? = nil,
-        selfEmails: Set<String> = []
+        selfEmails: Set<String> = [],
+        selfFullName: String? = nil
     ) async {
         guard enabled else {
             await disableCalendarGratitudeNudge()
@@ -394,6 +395,7 @@ enum NotificationService {
                    for: now,
                    authorId: resolvedAuthorId,
                    selfEmails: selfEmails,
+                   selfFullName: selfFullName,
                    now: now
                ) {
                 CalendarThankSuggestionStore.upsert(from: nudge, at: eightPM)
@@ -411,6 +413,7 @@ enum NotificationService {
             for: now,
             authorId: resolvedAuthorId,
             selfEmails: selfEmails,
+            selfFullName: selfFullName,
             now: now
         ) else {
             return
@@ -525,6 +528,7 @@ enum NotificationService {
     static func scheduleTestCalendarNudge(
         authorId: UUID?,
         selfEmails: Set<String> = [],
+        selfFullName: String? = nil,
         delaySeconds: TimeInterval = 3
     ) async -> (nudge: GratitudeNudge?, error: String?) {
         guard await isAuthorized() else {
@@ -535,6 +539,7 @@ enum NotificationService {
             for: Date(),
             authorId: resolvedAuthorId,
             selfEmails: selfEmails,
+            selfFullName: selfFullName,
             now: Date()
         ) else {
             return (nil, "No calendar candidate right now (empty history, still backfilling, or no strong match).")
@@ -563,6 +568,7 @@ enum NotificationService {
     static func enableCalendarGratitudeNudge(
         authorId: UUID?,
         selfEmails: Set<String>,
+        selfFullName: String? = nil,
         requestAppleIfNeeded: Bool = true,
         analyticsSource: String = "settings"
     ) async -> ReminderEnableFailure? {
@@ -593,7 +599,8 @@ enum NotificationService {
         await refreshCalendarGratitudeNudgeIfEnabled(
             true,
             authorId: authorId,
-            selfEmails: selfEmails
+            selfEmails: selfEmails,
+            selfFullName: selfFullName
         )
         return nil
     }

@@ -70,6 +70,7 @@ enum GratitudeOpportunityRanker {
         for day: Date = Date(),
         authorId: UUID?,
         selfEmails: Set<String> = [],
+        selfFullName: String? = nil,
         now: Date = Date()
     ) async -> GratitudeNudge? {
         let cal = Calendar.current
@@ -91,12 +92,19 @@ enum GratitudeOpportunityRanker {
 
         let recent = await recentlyThankedKeys(authorId: authorId, now: now)
         let normalizedSelf = Set(selfEmails.map { $0.lowercased() })
+        let normalizedSelfName = CalendarSelfIdentity.normalizedFullName(selfFullName)
 
         var candidates: [Candidate] = []
         for meeting in relevant {
             guard passesNoiseFilter(meeting) else { continue }
             let others = meeting.otherAttendees.filter { attendee in
                 if let email = attendee.email?.lowercased(), normalizedSelf.contains(email) {
+                    return false
+                }
+                if CalendarSelfIdentity.matchesFullName(
+                    attendee.displayName,
+                    selfFullName: normalizedSelfName
+                ) {
                     return false
                 }
                 return true
@@ -148,6 +156,7 @@ enum GratitudeOpportunityRanker {
         for day: Date = Date(),
         authorId: UUID? = nil,
         selfEmails: Set<String> = [],
+        selfFullName: String? = nil,
         now: Date = Date()
     ) async -> [CalendarThankFace] {
         guard limit > 0, CalendarMeetingAggregator.hasAnyConnectedSource else { return [] }
@@ -162,12 +171,19 @@ enum GratitudeOpportunityRanker {
 
         let recent = await recentlyThankedKeys(authorId: authorId, now: now)
         let normalizedSelf = Set(selfEmails.map { $0.lowercased() })
+        let normalizedSelfName = CalendarSelfIdentity.normalizedFullName(selfFullName)
 
         var bestByKey: [String: Candidate] = [:]
         for meeting in relevant {
             guard passesNoiseFilter(meeting) else { continue }
             let others = meeting.otherAttendees.filter { attendee in
                 if let email = attendee.email?.lowercased(), normalizedSelf.contains(email) {
+                    return false
+                }
+                if CalendarSelfIdentity.matchesFullName(
+                    attendee.displayName,
+                    selfFullName: normalizedSelfName
+                ) {
                     return false
                 }
                 return true

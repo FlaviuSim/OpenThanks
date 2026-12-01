@@ -53,16 +53,19 @@ enum CalendarGratitudeBackgroundRefresh {
         }
         let work = Task {
             var emails = Set<String>()
+            var selfFullName: String?
             if let data = UserDefaults.standard.data(forKey: "cachedProfile.v1"),
                let profile = try? JSONDecoder().decode(Profile.self, from: data) {
                 if let email = profile.email?.lowercased() {
                     emails.insert(email)
                 }
+                selfFullName = profile.fullName ?? profile.displayName
             }
             await NotificationService.refreshCalendarGratitudeNudgeIfEnabled(
                 enabled,
                 authorId: nil,
-                selfEmails: emails
+                selfEmails: emails,
+                selfFullName: selfFullName
             )
         }
 

@@ -1,5 +1,28 @@
 import Foundation
 
+/// Shared “is this calendar person me?” checks for server + on-device nudges.
+enum CalendarSelfIdentity {
+    /// First + last only. Single-token names are too ambiguous to treat as self.
+    static func normalizedFullName(_ name: String?) -> String? {
+        let parts = (name ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .split { $0.isWhitespace }
+            .map(String.init)
+            .filter { !$0.isEmpty }
+        guard parts.count >= 2 else { return nil }
+        let joined = parts.joined(separator: " ")
+        return joined.count >= 3 ? joined : nil
+    }
+
+    static func matchesFullName(_ candidate: String?, selfFullName: String?) -> Bool {
+        guard let selfFullName,
+              let candidate = normalizedFullName(candidate)
+        else { return false }
+        return candidate == selfFullName
+    }
+}
+
 /// Prefers server AI suggestions; falls back to on-device today-only ranking while backfilling.
 enum CalendarThankSuggestionService {
     /// Best available nudge for scheduling / Home.
@@ -7,15 +30,18 @@ enum CalendarThankSuggestionService {
         for day: Date = Date(),
         authorId: UUID?,
         selfEmails: Set<String> = [],
+        selfFullName: String? = nil,
         now: Date = Date()
     ) async -> GratitudeNudge? {
         let normalizedSelf = Set(selfEmails.map { $0.lowercased() })
+        let normalizedSelfName = CalendarSelfIdentity.normalizedFullName(selfFullName)
 
         if CalendarServerSyncConsent.hasConsented {
             if let server = try? await CalendarServerAPI.todaySuggestion() {
                 if let suggestion = usableServerSuggestion(
                     server.suggestion,
                     selfEmails: normalizedSelf,
+                    selfFullName: normalizedSelfName,
                     now: now
                 ) {
                     Analytics.calendarAISuggested(source: suggestion.source ?? "server")
@@ -33,6 +59,7 @@ enum CalendarThankSuggestionService {
                    let suggestion = usableServerSuggestion(
                     refreshed,
                     selfEmails: normalizedSelf,
+                    selfFullName: normalizedSelfName,
                     now: now
                    ) {
                     Analytics.calendarAISuggested(source: suggestion.source ?? "server_refresh")
@@ -46,6 +73,7 @@ enum CalendarThankSuggestionService {
             for: day,
             authorId: authorId,
             selfEmails: selfEmails,
+            selfFullName: selfFullName,
             now: now
         )
     }
@@ -53,6 +81,7 @@ enum CalendarThankSuggestionService {
     private static func usableServerSuggestion(
         _ suggestion: CalendarServerAPI.Suggestion?,
         selfEmails: Set<String>,
+        selfFullName: String?,
         now: Date
     ) -> CalendarServerAPI.Suggestion? {
         guard let suggestion = CalendarSuggestionSuppressStore.visibleSuggestion(suggestion, now: now)
@@ -63,6 +92,15 @@ enum CalendarThankSuggestionService {
         if suggestion.person_key.lowercased().hasPrefix("email:") {
             let email = String(suggestion.person_key.dropFirst("email:".count)).lowercased()
             if selfEmails.contains(email) { return nil }
+        }
+        if CalendarSelfIdentity.matchesFullName(suggestion.person_name, selfFullName: selfFullName) {
+            return nil
+        }
+        if suggestion.person_key.lowercased().hasPrefix("name:") {
+            let keyName = String(suggestion.person_key.dropFirst("name:".count))
+            if CalendarSelfIdentity.matchesFullName(keyName, selfFullName: selfFullName) {
+                return nil
+            }
         }
         return suggestion
     }

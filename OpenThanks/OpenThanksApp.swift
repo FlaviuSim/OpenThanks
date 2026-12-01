@@ -565,6 +565,7 @@ struct RootView: View {
         if let email = auth.currentProfile?.email?.lowercased() {
             emails.insert(email)
         }
+        let selfFullName = auth.currentProfile?.fullName ?? auth.currentProfile?.displayName
         Task {
             if refreshFriday {
                 await NotificationService.refreshFridayReminderIfEnabled(true)
@@ -573,7 +574,8 @@ struct RootView: View {
                 await NotificationService.refreshCalendarGratitudeNudgeIfEnabled(
                     true,
                     authorId: authorId,
-                    selfEmails: emails
+                    selfEmails: emails,
+                    selfFullName: selfFullName
                 )
                 CalendarGratitudeBackgroundRefresh.schedule()
             }

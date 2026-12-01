@@ -184,7 +184,9 @@ struct MainTabView: View {
                     await NotificationService.refreshCalendarGratitudeNudgeIfEnabled(
                         true,
                         authorId: auth.userId,
-                        selfEmails: emails
+                        selfEmails: emails,
+                        selfFullName: auth.currentProfile?.fullName
+                            ?? auth.currentProfile?.displayName
                     )
                     CalendarGratitudeBackgroundRefresh.schedule()
                 }

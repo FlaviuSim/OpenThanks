@@ -157,6 +157,7 @@ struct NotificationPermissionView: View {
             let failure = await NotificationService.enableCalendarGratitudeNudge(
                 authorId: auth.userId,
                 selfEmails: emails,
+                selfFullName: auth.currentProfile?.fullName ?? auth.currentProfile?.displayName,
                 requestAppleIfNeeded: false,
                 analyticsSource: analyticsSource
             )

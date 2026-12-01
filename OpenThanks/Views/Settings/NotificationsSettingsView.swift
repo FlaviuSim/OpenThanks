@@ -424,6 +424,10 @@ struct NotificationsSettingsView: View {
         return emails
     }
 
+    private var selfFullName: String? {
+        auth.currentProfile?.fullName ?? auth.currentProfile?.displayName
+    }
+
     private func setFridayReminderEnabled(_ enabled: Bool) {
         fridayToggleTask?.cancel()
         fridayToggleEpoch += 1
@@ -466,6 +470,7 @@ struct NotificationsSettingsView: View {
                 let failure = await NotificationService.enableCalendarGratitudeNudge(
                     authorId: auth.userId,
                     selfEmails: selfEmails,
+                    selfFullName: selfFullName,
                     analyticsSource: "settings"
                 )
                 guard !Task.isCancelled, epoch == calendarToggleEpoch else { return }
@@ -730,6 +735,7 @@ struct NotificationsSettingsView: View {
             for: Date(),
             authorId: auth.userId,
             selfEmails: selfEmails,
+            selfFullName: selfFullName,
             now: Date()
         )
         guard !Task.isCancelled else { return }
@@ -773,7 +779,8 @@ struct NotificationsSettingsView: View {
 
         let result = await NotificationService.scheduleTestCalendarNudge(
             authorId: auth.userId,
-            selfEmails: selfEmails
+            selfEmails: selfEmails,
+            selfFullName: selfFullName
         )
         guard !Task.isCancelled else { return }
         if let sent = result.nudge {
@@ -903,7 +910,8 @@ struct NotificationsSettingsView: View {
         await NotificationService.refreshCalendarGratitudeNudgeIfEnabled(
             calendarNudgeEnabled,
             authorId: auth.userId,
-            selfEmails: selfEmails
+            selfEmails: selfEmails,
+            selfFullName: selfFullName
         )
         if calendarNudgeEnabled {
             CalendarGratitudeBackgroundRefresh.schedule()
