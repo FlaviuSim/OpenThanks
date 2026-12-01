@@ -256,15 +256,6 @@ struct DeliverAppreciationView: View {
                 }
 
                 ShareActionRow(
-                    title: "Email",
-                    systemImage: "envelope.fill",
-                    subtitle: "Opens Email with the link"
-                ) {
-                    trackShareTap(button: "email", channel: "email")
-                    openMail()
-                }
-
-                ShareActionRow(
                     title: "Share",
                     systemImage: "square.and.arrow.up",
                     subtitle: "Messages, Mail, and more"
@@ -957,21 +948,6 @@ struct DeliverAppreciationView: View {
             components.path = phone
         }
         components.queryItems = [URLQueryItem(name: "body", value: shareMessage)]
-        if let url = components.url {
-            openURL(url)
-        }
-    }
-
-    private func openMail() {
-        var components = URLComponents()
-        components.scheme = "mailto"
-        if let email = gratitude.shareMailtoEmail {
-            components.path = email
-        }
-        components.queryItems = [
-            URLQueryItem(name: "subject", value: gratitude.pendingShareEmailSubject),
-            URLQueryItem(name: "body", value: shareMessage),
-        ]
         if let url = components.url {
             openURL(url)
         }

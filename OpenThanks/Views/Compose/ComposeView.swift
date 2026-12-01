@@ -3037,15 +3037,6 @@ struct SuccessView: View {
                             }
 
                             ShareActionRow(
-                                title: "Email",
-                                systemImage: "envelope.fill",
-                                subtitle: "Opens Email client with the link"
-                            ) {
-                                trackShareTap(button: "email", channel: "email")
-                                openMail()
-                            }
-
-                            ShareActionRow(
                                 title: "Share",
                                 systemImage: "square.and.arrow.up",
                                 subtitle: "Messages, Mail, and more"
@@ -3237,23 +3228,6 @@ struct SuccessView: View {
             components.path = phone
         }
         components.queryItems = [URLQueryItem(name: "body", value: shareMessage)]
-        if let url = components.url {
-            openURL(url)
-        }
-    }
-
-    private func openMail() {
-        // Email in To when known; name-only leaves To blank so Mail can pick an address.
-        // Body greets by name only — never by email address.
-        var components = URLComponents()
-        components.scheme = "mailto"
-        if let email = gratitude.shareMailtoEmail {
-            components.path = email
-        }
-        components.queryItems = [
-            URLQueryItem(name: "subject", value: gratitude.pendingShareEmailSubject),
-            URLQueryItem(name: "body", value: shareMessage),
-        ]
         if let url = components.url {
             openURL(url)
         }

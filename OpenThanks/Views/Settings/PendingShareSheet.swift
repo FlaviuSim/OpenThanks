@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Actions for nudging a recipient after creating or from Pending Appreciations.
-/// Shows Copy Link / Text / Email / OpenThanks Email Reminder — not the raw URL string.
+/// Shows Copy Link / Text / WhatsApp / system Share / OpenThanks Email Reminder.
 struct PendingShareSheet: View {
     let gratitude: Gratitude
     @Environment(AuthService.self) private var auth
@@ -22,26 +22,6 @@ struct PendingShareSheet: View {
     private var recipientEmail: String? {
         let value = gratitude.recipientEmail?.trimmingCharacters(in: .whitespacesAndNewlines)
         return (value?.isEmpty == false) ? value : nil
-    }
-
-    /// Prefer @username / name on the row; mailto still uses the real address when known.
-    private var emailToLabel: String {
-        if let username = gratitude.recipient?.username.trimmingCharacters(in: .whitespacesAndNewlines),
-           !username.isEmpty {
-            return "To @\(username)"
-        }
-        if let name = gratitude.recipientName?.trimmingCharacters(in: .whitespacesAndNewlines),
-           !name.isEmpty {
-            return "To \(name)"
-        }
-        if let display = gratitude.recipient?.displayName.trimmingCharacters(in: .whitespacesAndNewlines),
-           !display.isEmpty {
-            return "To \(display)"
-        }
-        if recipientEmail != nil {
-            return "To their email"
-        }
-        return "Choose an address"
     }
 
     private var messageBody: String {
@@ -151,15 +131,6 @@ struct PendingShareSheet: View {
                             ) {
                                 trackShare(channel: "whatsapp")
                                 openWhatsApp()
-                            }
-
-                            ShareActionRow(
-                                title: "Email",
-                                systemImage: "envelope.fill",
-                                subtitle: emailToLabel
-                            ) {
-                                trackShare(channel: "email")
-                                openMail()
                             }
 
                             ShareActionRow(
@@ -290,21 +261,6 @@ struct PendingShareSheet: View {
             components.path = phone
         }
         components.queryItems = [URLQueryItem(name: "body", value: messageBody)]
-        if let url = components.url {
-            openURL(url)
-        }
-    }
-
-    private func openMail() {
-        var components = URLComponents()
-        components.scheme = "mailto"
-        if let email = gratitude.shareMailtoEmail {
-            components.path = email
-        }
-        components.queryItems = [
-            URLQueryItem(name: "subject", value: gratitude.pendingShareEmailSubject),
-            URLQueryItem(name: "body", value: messageBody),
-        ]
         if let url = components.url {
             openURL(url)
         }
