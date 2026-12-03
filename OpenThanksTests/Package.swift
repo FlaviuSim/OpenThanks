@@ -85,6 +85,7 @@ let package = Package(
                 "ComposeOpenCopyTests.swift",
                 "PendingShareInviteCopyTests.swift",
                 "SixFor2026PayItForwardTests.swift",
+                "AnalyticsAuthResetTests.swift",
             ]
         ),
     ]

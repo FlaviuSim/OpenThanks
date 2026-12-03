@@ -84,11 +84,13 @@ final class AuthService {
                         }
                     } else {
                         // state before hasResolvedProfile — same heart-splash trap as signOut().
+                        // A nil initial session is a guest launch, not a sign-out.
+                        // setup() already sent Application Installed / app_opened on this
+                        // anonymous id; reset() would orphan it.
                         self.state = .signedOut
                         self.currentProfile = nil
                         self.hasResolvedProfile = false
                         Self.clearCachedProfile()
-                        Analytics.reset()
                         await MainActor.run {
                             WatchConnectivityService.shared.pushAuthContext()
                         }
