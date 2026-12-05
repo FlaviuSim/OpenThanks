@@ -708,12 +708,6 @@ struct FeedView: View {
                 .padding(.top, shouldShowCalendarBanner ? 4 : 10)
                 .padding(.bottom, 4)
             }
-            if pendingSentCount > 0 {
-                PendingAppreciationsBanner(count: pendingSentCount)
-                    .padding(.horizontal, 16)
-                    .padding(.top, shouldShowCalendarBanner ? 4 : 10)
-                    .padding(.bottom, 4)
-            }
             if !isGuestMode,
                let prompt = campaign.todayPrompt,
                let content = CampaignPromptCardModel.content(
@@ -733,7 +727,7 @@ struct FeedView: View {
                ) {
                 CampaignPromptCard(content: content, onSend: { thankFromCampaign(prompt) })
                     .padding(.horizontal, 16)
-                    .padding(.top, (shouldShowCalendarBanner || pendingSentCount > 0) ? 4 : 10)
+                    .padding(.top, shouldShowCalendarBanner ? 4 : 10)
                     .padding(.bottom, 4)
                     .task(id: prompt.day) {
                         guard let id = campaign.feed?.id else { return }
@@ -763,7 +757,7 @@ struct FeedView: View {
     }
 
     private var hasTopHomeBanner: Bool {
-        shouldShowCalendarBanner || pendingSentCount > 0 || campaign.todayPrompt != nil
+        shouldShowCalendarBanner || campaign.todayPrompt != nil
     }
 
     private func thankFromCampaign(_ prompt: CampaignPrompt) {
