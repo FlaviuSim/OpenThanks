@@ -5,11 +5,16 @@
  *   APNS_KEY      Full .p8 contents (use \n for newlines in the secret value)
  *   APNS_KEY_ID   Key ID from Apple Developer → Keys
  *   APNS_TEAM_ID  Apple Team ID (e.g. XA73L5SR8P)
- *   APNS_TOPIC    Bundle ID, default com.openthanks.gratitude
  *
- * Auth: Authorization: Bearer <service_role OR anon JWT of an authenticated user
- *       calling for themselves is NOT enough — require service role or
- *       SUPABASE_SERVICE_ROLE_KEY match>. Callers must use the service role key.
+ * Topic is always `com.openthanks.gratitude`. A leftover `APNS_TOPIC` secret
+ * of `com.openthanks.app` (the old default) is ignored.
+ *
+ * Each `device_push_tokens.environment` picks the APNs host:
+ *   production → api.push.apple.com
+ *   sandbox    → api.sandbox.push.apple.com
+ * Anything else is skipped.
+ *
+ * Auth: Authorization: Bearer <service_role JWT>. Callers must use the service role key.
  *
  * Body:
  *   {
@@ -21,10 +26,22 @@
  *     "data": { "type": "gratitude_pending", "gratitude_id": "..." },
  *     "badge": 1                         // optional
  *   }
+ *
+ * Database Webhook inserts are also accepted:
+ *   { "type": "INSERT", "table": "notifications", "record": { ... } }
  */
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { SignJWT, importPKCS8 } from "https://esm.sh/jose@5.9.6";
+import {
+  APNS_TOPIC,
+  PUSH_TYPES,
+  apnsHostForEnvironment,
+  normalizePushRequest,
+  resolveApnsTopic,
+  shouldDropPushToken,
+  type PushRequest,
+} from "./logic.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -32,34 +49,13 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
-type PushRequest = {
-  user_id?: string;
-  token?: string;
-  environment?: "sandbox" | "production";
-  title?: string;
-  body?: string;
-  data?: Record<string, string>;
-  badge?: number;
-  /** When set, derive title/body from notification type (optional helper). */
-  type?: string;
-  notification_id?: string;
-  gratitude_id?: string;
-};
-
-/** Types that get a phone push. Local-only / noisy types are skipped. */
-const PUSH_TYPES = new Set([
-  "gratitude_pending",
-  "gratitude_received",
-  "heart_received",
-  "email_bounced",
-  "competition_winner",
-]);
-
 type TokenRow = {
   token: string;
   environment: string;
   platform: string;
 };
+
+let warnedTopic = false;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
@@ -98,17 +94,22 @@ Deno.serve(async (req) => {
     }
 
     const jwt = await getApnsJwt();
-    const topic = Deno.env.get("APNS_TOPIC") ?? "com.openthanks.gratitude";
+    const topic = topicForRequest();
 
     let sent = 0;
     const errors: Array<{ token: string; status: number; reason: string }> = [];
     const stale: string[] = [];
 
     for (const row of targets) {
-      const host =
-        row.environment === "sandbox"
-          ? "https://api.sandbox.push.apple.com"
-          : "https://api.push.apple.com";
+      const host = apnsHostForEnvironment(row.environment);
+      if (!host) {
+        errors.push({
+          token: row.token.slice(0, 8) + "…",
+          status: 0,
+          reason: `unknown environment ${row.environment}`,
+        });
+        continue;
+      }
 
       const apnsBody = {
         aps: {
@@ -141,8 +142,9 @@ Deno.serve(async (req) => {
 
       const reason = await res.text();
       errors.push({ token: row.token.slice(0, 8) + "…", status: res.status, reason });
-      // Unregistered / BadDeviceToken → drop so we don't keep failing.
-      if (res.status === 410 || res.status === 400) {
+      // Unregistered, or a token that cannot exist for this app.
+      // BadTopic (wrong bundle or team key) must not delete the row.
+      if (shouldDropPushToken(res.status, reason)) {
         stale.push(row.token);
       }
     }
@@ -158,41 +160,15 @@ Deno.serve(async (req) => {
   }
 });
 
-/**
- * Accepts either a direct push body or a Supabase Database Webhook envelope
- * (`{ type: "INSERT", table: "notifications", record: { ... } }`).
- */
-function normalizePushRequest(raw: unknown): PushRequest | null {
-  if (!raw || typeof raw !== "object") return null;
-  const body = raw as Record<string, unknown>;
-
-  // Database Webhook / trigger envelope.
-  if (
-    typeof body.type === "string" &&
-    (body.type === "INSERT" || body.type === "UPDATE" || body.type === "DELETE") &&
-    body.record &&
-    typeof body.record === "object"
-  ) {
-    if (body.type !== "INSERT") return null;
-    const record = body.record as Record<string, unknown>;
-    const userId = asString(record.user_id);
-    const notifType = asString(record.type);
-    if (!userId || !notifType) return null;
-    return {
-      user_id: userId,
-      type: notifType,
-      notification_id: asString(record.id),
-      gratitude_id: asString(record.gratitude_id),
-    };
+function topicForRequest(): string {
+  const decision = resolveApnsTopic(Deno.env.get("APNS_TOPIC"));
+  if (decision.ignoredConfigured && !warnedTopic) {
+    warnedTopic = true;
+    console.warn(
+      `Ignoring APNS_TOPIC=${decision.ignoredConfigured}; using ${decision.topic}`,
+    );
   }
-
-  return body as PushRequest;
-}
-
-function asString(value: unknown): string | undefined {
-  if (typeof value === "string" && value.length > 0) return value;
-  if (typeof value === "number") return String(value);
-  return undefined;
+  return decision.topic === APNS_TOPIC ? decision.topic : APNS_TOPIC;
 }
 
 function assertServiceRole(req: Request) {

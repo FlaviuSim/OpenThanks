@@ -242,9 +242,7 @@ struct PendingAppreciationReviewView: View {
         guard gratitude.recipientId != userId, let token = gratitude.claimToken else { return }
         try? await GratitudeService.assignClaimRecipient(
             gratitudeId: gratitude.id,
-            claimToken: token,
-            recipientId: userId,
-            authorId: gratitude.authorId
+            claimToken: token
         )
     }
 
@@ -316,9 +314,7 @@ struct PendingAppreciationReviewView: View {
             if gratitude.recipientId != userId, let token = gratitude.claimToken {
                 try? await GratitudeService.assignClaimRecipient(
                     gratitudeId: gratitude.id,
-                    claimToken: token,
-                    recipientId: userId,
-                    authorId: gratitude.authorId
+                    claimToken: token
                 )
             }
             // Only a public appreciation can be accepted privately. Omit the
@@ -687,9 +683,7 @@ struct ClaimAppreciationView: View {
             if let userId = auth.userId, loaded.recipientId != userId {
                 try? await GratitudeService.assignClaimRecipient(
                     gratitudeId: loaded.id,
-                    claimToken: token,
-                    recipientId: userId,
-                    authorId: loaded.authorId
+                    claimToken: token
                 )
             }
 
