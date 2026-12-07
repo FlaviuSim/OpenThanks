@@ -74,11 +74,11 @@ The design can use Fraunces (display) and DM Sans (body), but the font files are
 
 **App (ready):** requests permission, registers the device token, upserts into `device_push_tokens` with `environment` = `sandbox` (DEBUG) or `production` (Release / TestFlight).
 
-**Server:** Edge Function `supabase/functions/send-apns` talks to APNs with a `.p8` key. Notification inserts fan out via migration `20261012_dispatch_notification_push.sql` (Vault secret `send_apns_service_role`) or a Dashboard Database Webhook — see [`supabase/functions/send-apns/README.md`](supabase/functions/send-apns/README.md).
+**Server:** Edge Function `supabase/functions/send-apns` talks to APNs with a `.p8` key. Topic is `com.openthanks.gratitude`. Production tokens use production APNs and sandbox tokens use sandbox. Notification inserts fan out via the Database Webhook in `20261207_notification_push_webhook.sql` — see [`supabase/functions/send-apns/README.md`](supabase/functions/send-apns/README.md).
 
-1. Apply migrations `20260731_device_push_tokens_apns.sql`, `20261012_notify_recipient_on_gratitude_insert.sql`, and `20261012_dispatch_notification_push.sql`.
+1. Apply migrations `20260731_device_push_tokens_apns.sql`, `20261012_notify_recipient_on_gratitude_insert.sql`, and `20261207_notification_push_webhook.sql`.
 2. Create an APNs Auth Key in Apple Developer; enable Push on `com.openthanks.gratitude`.
-3. Set Edge Function secrets + Vault `send_apns_service_role`, then deploy `send-apns`.
+3. Set Edge Function secrets (`APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`) and deploy `send-apns`. Add the service-role key as the webhook `Authorization` header. Do not create Vault secret `send_apns_service_role`.
 
 ## Structure
 

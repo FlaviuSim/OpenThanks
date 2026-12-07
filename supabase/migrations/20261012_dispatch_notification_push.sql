@@ -1,3 +1,7 @@
+-- Superseded by 20261207_notification_push_webhook.sql.
+-- That migration drops trg_dispatch_notification_push. Do not create Vault
+-- secret send_apns_service_role; prod never had it, so this trigger no-ops.
+--
 -- Fire APNs via send-apns when an allowlisted notification row is inserted.
 --
 -- Requires:
