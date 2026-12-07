@@ -11,9 +11,16 @@
 -- envelope before this trigger will deliver anything.
 --
 -- Also installs the accept/heart notification inserts from
--- 20261127_notify_accept_and_heart.sql, which were never applied. Those
--- triggers insert future rows only. They do not backfill old accepts or hearts
--- (a backfill would fan out a push per historical row once this webhook is live).
+-- 20261127_notify_accept_and_heart.sql, which were never applied, and the
+-- pending-recipient insert from 20261012_notify_recipient_on_gratitude_insert.sql
+-- (including when recipient_id is linked later). Those triggers insert future
+-- rows only. They do not backfill old accepts or hearts.
+--
+-- anon and authenticated cannot INSERT into notifications. service_role
+-- bypasses RLS. The SECURITY DEFINER functions below run as postgres, which
+-- also bypasses RLS. The web app and iOS app insert these rows with the
+-- signed-in user, not the service role; those calls start failing and the
+-- triggers are the replacement.
 
 CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions;
 
@@ -283,6 +290,82 @@ CREATE TRIGGER trg_notify_parties_on_heart_insert
 
 COMMENT ON FUNCTION public.notify_parties_on_heart_insert() IS
   'Inserts heart_received for author and recipient (excluding the hearter).';
+
+-- Pending inbox row for a linked member. Covers gratitude INSERT (web/iOS
+-- create already sets recipient_id) and a later recipient_id link (claim).
+-- Client inserts of gratitude_pending are denied once INSERT is locked down.
+CREATE OR REPLACE FUNCTION public.notify_recipient_on_gratitude_insert()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.recipient_id IS NOT DISTINCT FROM OLD.recipient_id THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.recipient_id IS NULL THEN
+    RETURN NEW;
+  END IF;
+
+  IF NEW.recipient_id = NEW.author_id THEN
+    RETURN NEW;
+  END IF;
+
+  IF COALESCE(NEW.status, 'pending') IS DISTINCT FROM 'pending' THEN
+    RETURN NEW;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.notifications n
+    WHERE n.user_id = NEW.recipient_id
+      AND n.gratitude_id = NEW.id
+      AND n.type = 'gratitude_pending'
+    LIMIT 1
+  ) THEN
+    RETURN NEW;
+  END IF;
+
+  BEGIN
+    INSERT INTO public.notifications (user_id, type, gratitude_id, from_user_id)
+    VALUES (NEW.recipient_id, 'gratitude_pending', NEW.id, NEW.author_id);
+  EXCEPTION
+    WHEN unique_violation THEN
+      NULL;
+  END;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_notify_recipient_on_gratitude_insert ON public.gratitudes;
+CREATE TRIGGER trg_notify_recipient_on_gratitude_insert
+  AFTER INSERT ON public.gratitudes
+  FOR EACH ROW
+  EXECUTE FUNCTION public.notify_recipient_on_gratitude_insert();
+
+DROP TRIGGER IF EXISTS trg_notify_recipient_on_gratitude_recipient ON public.gratitudes;
+CREATE TRIGGER trg_notify_recipient_on_gratitude_recipient
+  AFTER UPDATE OF recipient_id ON public.gratitudes
+  FOR EACH ROW
+  EXECUTE FUNCTION public.notify_recipient_on_gratitude_insert();
+
+COMMENT ON FUNCTION public.notify_recipient_on_gratitude_insert() IS
+  'Inserts gratitude_pending when a pending appreciation is created for, or later linked to, a member recipient.';
+
+-- Close the push-spam hole: notifications_insert_system was WITH CHECK (true)
+-- for public, and anon has INSERT. Drop that policy and the grants.
+-- service_role has BYPASSRLS. Trigger functions above are SECURITY DEFINER
+-- owned by postgres, which also has BYPASSRLS, so they can still insert.
+DROP POLICY IF EXISTS notifications_insert_system ON public.notifications;
+
+REVOKE INSERT ON TABLE public.notifications FROM PUBLIC;
+REVOKE INSERT ON TABLE public.notifications FROM anon;
+REVOKE INSERT ON TABLE public.notifications FROM authenticated;
+
+GRANT INSERT ON TABLE public.notifications TO service_role;
 
 -- Retire the Vault dispatcher if 20261012 was applied. It no-ops without the
 -- secret and would double-send if that secret were added later.

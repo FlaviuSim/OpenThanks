@@ -41,7 +41,9 @@ Apply migration `20261207_notification_push_webhook.sql`. It installs a Database
 - `email_bounced`
 - `competition_winner`
 
-It also installs the accept and heart notification inserts from `20261127_notify_accept_and_heart.sql` if those triggers are still missing. It does not backfill old rows.
+It also installs the accept, heart, and pending-recipient notification inserts if those triggers are still missing. It does not backfill old rows.
+
+`anon` and `authenticated` lose `INSERT` on `notifications`. The web app (`app/api/gratitudes/route.ts`, `app/api/hearts/route.ts`) and the iOS app insert those rows with the signed-in user, not the service role. Those inserts start returning permission denied. The triggers above write the same rows. Service-role jobs keep working: Friday reminders, pay-it-forward reminders, pending-member reminders, email-bounce alerts, and web claim attach.
 
 Do **not** create Vault secret `send_apns_service_role`. The migration drops `trg_dispatch_notification_push` so that path cannot double-send later.
 
