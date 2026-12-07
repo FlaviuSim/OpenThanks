@@ -794,9 +794,7 @@ enum GratitudeService {
     /// when this user cannot claim the token. The payload has no embeds.
     static func assignClaimRecipient(
         gratitudeId: UUID,
-        claimToken: UUID,
-        recipientId: UUID,
-        authorId: UUID
+        claimToken: UUID
     ) async throws {
         struct ClaimedRow: Decodable { let id: UUID }
 
@@ -807,12 +805,7 @@ enum GratitudeService {
 
         guard claimed != nil else { return }
 
-        await insertNotification(
-            userId: recipientId,
-            type: "gratitude_pending",
-            gratitudeId: gratitudeId,
-            fromUserId: authorId
-        )
+        await ensureOwnPendingNotification(gratitudeId: gratitudeId)
     }
 
     /// When a pending appreciation shows up for the signed-in user (email/phone
@@ -823,24 +816,28 @@ enum GratitudeService {
         guard gratitude.status == .pending || gratitude.status == nil else { return }
         guard gratitude.authorId != userId else { return }
 
-        if gratitude.recipientId != userId, let token = gratitude.claimToken {
+        if gratitude.recipientId != userId {
+            guard let token = gratitude.claimToken else { return }
             try? await assignClaimRecipient(
                 gratitudeId: gratitude.id,
-                claimToken: token,
-                recipientId: userId,
-                authorId: gratitude.authorId
+                claimToken: token
             )
             return
         }
 
-        if gratitude.recipientId == userId || gratitude.recipientId == nil {
-            await insertNotification(
-                userId: userId,
-                type: "gratitude_pending",
-                gratitudeId: gratitude.id,
-                fromUserId: gratitude.authorId
+        await ensureOwnPendingNotification(gratitudeId: gratitude.id)
+    }
+
+    /// Missing inbox row for a pending note this account already belongs to
+    /// (as recipient, or as the author delivering it). The database inserts
+    /// the recipient's row; a repeat call does not insert again.
+    static func ensureOwnPendingNotification(gratitudeId: UUID) async {
+        _ = try? await supabase
+            .rpc(
+                "ensure_pending_gratitude_notification",
+                params: ["p_gratitude_id": gratitudeId.uuidString]
             )
-        }
+            .execute()
     }
 
     /// Accept or decline a pending appreciation (direct `gratitudes` update).
@@ -1497,12 +1494,7 @@ enum GratitudeService {
     /// a recipient (Watch drafts). Same delivery the create API does on first save.
     static func deliverPendingAppreciation(_ gratitude: Gratitude, authorId: UUID) async {
         if let recipientId = gratitude.recipientId, recipientId != authorId {
-            await insertNotification(
-                userId: recipientId,
-                type: "gratitude_pending",
-                gratitudeId: gratitude.id,
-                fromUserId: authorId
-            )
+            await ensureOwnPendingNotification(gratitudeId: gratitude.id)
         }
         let email = gratitude.recipientEmail?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if gratitude.recipientId != nil || !email.isEmpty {

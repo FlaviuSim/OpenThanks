@@ -169,9 +169,7 @@ struct AcceptPendingCard: View {
             if gratitude.recipientId != userId, let token = gratitude.claimToken {
                 try? await GratitudeService.assignClaimRecipient(
                     gratitudeId: gratitude.id,
-                    claimToken: token,
-                    recipientId: userId,
-                    authorId: gratitude.authorId
+                    claimToken: token
                 )
             }
             let updated = try await GratitudeService.respondToClaim(

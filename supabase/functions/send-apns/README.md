@@ -43,7 +43,9 @@ Apply migration `20261207_notification_push_webhook.sql`. It installs a Database
 
 It also installs the accept, heart, and pending-recipient notification inserts if those triggers are still missing. It does not backfill old rows.
 
-`anon` and `authenticated` lose `INSERT` on `notifications`. The web app (`app/api/gratitudes/route.ts`, `app/api/hearts/route.ts`) and the iOS app insert those rows with the signed-in user, not the service role. Those inserts start returning permission denied. The triggers above write the same rows. Service-role jobs keep working: Friday reminders, pay-it-forward reminders, pending-member reminders, email-bounce alerts, and web claim attach.
+The webhook is the only push for a new appreciation. Do not also call `sendPendingAppreciationPush` from web create, inbound email, or claim attach. A weekly reminder that only marks an existing `gratitude_pending` unread still calls `send-apns` directly, because that path does not insert a row.
+
+`ensure_pending_gratitude_notification(gratitude_id)` inserts one missing inbox row when the signed-in user is that pending note's author or recipient. iOS `ensurePendingRecipientLinked` / `deliverPendingAppreciation` and the web claim page call it. A repeat call does not insert again.
 
 Do **not** create Vault secret `send_apns_service_role`. The migration drops `trg_dispatch_notification_push` so that path cannot double-send later.
 

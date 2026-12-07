@@ -355,6 +355,90 @@ CREATE TRIGGER trg_notify_recipient_on_gratitude_recipient
 COMMENT ON FUNCTION public.notify_recipient_on_gratitude_insert() IS
   'Inserts gratitude_pending when a pending appreciation is created for, or later linked to, a member recipient.';
 
+-- Repair a missing inbox row for a pending note the caller already belongs to.
+-- The caller must be that note's recipient or author. The row is always for
+-- the recipient. A second call finds the existing row and does not insert, so
+-- the notifications webhook sends at most one push.
+CREATE OR REPLACE FUNCTION public.ensure_pending_gratitude_notification(p_gratitude_id uuid)
+RETURNS uuid
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_author uuid;
+  v_recipient uuid;
+  v_status text;
+  v_id uuid;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'authentication required'
+      USING ERRCODE = '42501';
+  END IF;
+
+  IF p_gratitude_id IS NULL THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT g.author_id, g.recipient_id, COALESCE(g.status, 'pending')
+    INTO v_author, v_recipient, v_status
+  FROM public.gratitudes g
+  WHERE g.id = p_gratitude_id;
+
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
+
+  IF v_uid IS DISTINCT FROM v_recipient AND v_uid IS DISTINCT FROM v_author THEN
+    RETURN NULL;
+  END IF;
+
+  IF v_status IS DISTINCT FROM 'pending' THEN
+    RETURN NULL;
+  END IF;
+
+  IF v_recipient IS NULL OR v_recipient = v_author THEN
+    RETURN NULL;
+  END IF;
+
+  SELECT n.id
+    INTO v_id
+  FROM public.notifications n
+  WHERE n.user_id = v_recipient
+    AND n.gratitude_id = p_gratitude_id
+    AND n.type = 'gratitude_pending'
+  LIMIT 1;
+
+  IF v_id IS NOT NULL THEN
+    RETURN v_id;
+  END IF;
+
+  INSERT INTO public.notifications (user_id, type, gratitude_id, from_user_id)
+  VALUES (v_recipient, 'gratitude_pending', p_gratitude_id, v_author)
+  RETURNING id INTO v_id;
+
+  RETURN v_id;
+EXCEPTION
+  WHEN unique_violation THEN
+    SELECT n.id
+      INTO v_id
+    FROM public.notifications n
+    WHERE n.user_id = v_recipient
+      AND n.gratitude_id = p_gratitude_id
+      AND n.type = 'gratitude_pending'
+    LIMIT 1;
+    RETURN v_id;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ensure_pending_gratitude_notification(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.ensure_pending_gratitude_notification(uuid) FROM anon;
+GRANT EXECUTE ON FUNCTION public.ensure_pending_gratitude_notification(uuid) TO authenticated;
+
+COMMENT ON FUNCTION public.ensure_pending_gratitude_notification(uuid) IS
+  'Inserts one gratitude_pending for the recipient when the caller is that pending note''s author or recipient and the inbox row is missing.';
+
 -- Close the push-spam hole: notifications_insert_system was WITH CHECK (true)
 -- for public, and anon has INSERT. Drop that policy and the grants.
 -- service_role has BYPASSRLS. Trigger functions above are SECURITY DEFINER
