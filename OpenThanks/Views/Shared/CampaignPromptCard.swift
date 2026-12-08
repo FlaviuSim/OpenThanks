@@ -62,3 +62,66 @@ struct CampaignPromptCard: View {
         .accessibilityLabel(content.accessibilityLabel)
     }
 }
+
+/// Daily Six for '26 ask. The filled button opens compose. "Not today" hides it until tomorrow.
+struct SixFor2026HomePromptCard: View {
+    var content: SixFor2026HomePromptContent
+    var onThank: () -> Void
+    var onDismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(content.eyebrow)
+                    .font(Theme.body(12, weight: .semibold))
+                    .foregroundStyle(Theme.primary)
+                Spacer(minLength: 8)
+                Text(content.progress)
+                    .font(Theme.body(12, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+
+            Text(content.person)
+                .font(Theme.display(22, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            if !content.detail.isEmpty {
+                Text(content.detail)
+                    .font(Theme.body(14))
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Button(action: onThank) {
+                Text(content.actionTitle)
+                    .font(Theme.body(15, weight: .semibold))
+                    .foregroundStyle(Theme.onPrimary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Theme.ctaGradient, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens a thank-you note")
+
+            Button(action: onDismiss) {
+                Text(content.dismissTitle)
+                    .font(Theme.body(13, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Theme.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Theme.primary.opacity(0.35), lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+    }
+}

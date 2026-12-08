@@ -339,15 +339,19 @@ struct PayItForwardSheet: View {
 
             ScrollView {
                 VStack(spacing: 14) {
-                    if campaign.isSixFor2026WindowActive {
-                        SixFor2026PayItForwardCard(action: startSixFor2026)
-                            .onAppear {
-                                guard let prompt = campaign.promptForUI() else { return }
-                                Analytics.campaignPromptShown(
-                                    campaign: CampaignFeed.sixFor2026ID,
-                                    day: prompt.day
-                                )
-                            }
+                    if showsSixFor2026Ask {
+                        SixFor2026PayItForwardCard(
+                            headline: SixFor2026PayItForwardCopy.headline(person: six26AskPrompt?.theme),
+                            progress: six26AskProgress,
+                            action: startSixFor2026
+                        )
+                        .task(id: six26AskPrompt?.day) {
+                            guard let day = six26AskPrompt?.day else { return }
+                            Analytics.campaignPromptShown(
+                                campaign: CampaignFeed.sixFor2026ID,
+                                day: day
+                            )
+                        }
                     }
                     payItForwardCard
                 }
@@ -419,23 +423,40 @@ struct PayItForwardSheet: View {
         .padding(.horizontal, 20)
     }
 
+    private var showsSixFor2026Ask: Bool {
+        guard campaign.isSixFor2026WindowActive else { return false }
+        if let sent = campaign.daysSent, sent >= campaign.progressTotal { return false }
+        return true
+    }
+
+    private var six26AskPrompt: CampaignPrompt? {
+        campaign.sixFor2026DailyPrompt() ?? campaign.promptForUI()
+    }
+
+    private var six26AskProgress: String? {
+        campaign.daysSent.map {
+            SixFor2026PayItForwardCopy.progress(counted: $0, total: campaign.progressTotal)
+        }
+    }
+
     /// Opens compose for six-for-2026 after the sheet finishes dismissing.
     private func startSixFor2026() {
         onStartSixFor2026?()
-        let prompt = campaign.promptForUI()
+        let prompt = six26AskPrompt
         let feedIsSix = campaign.feed?.isSixFor2026 == true
         dismiss()
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(350))
             let source = SixFor2026PayItForwardCopy.analyticsSource
+            let day = prompt?.day ?? 1
+            Analytics.campaignPromptTapped(campaign: CampaignFeed.sixFor2026ID, day: day)
             if feedIsSix,
                let prompt,
                !prompt.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Analytics.campaignPromptTapped(campaign: CampaignFeed.sixFor2026ID, day: prompt.day)
                 CampaignService.shared.openCompose(prompt: prompt, analyticsSource: source)
             } else {
                 await CampaignService.shared.openCompose(
-                    link: CampaignComposeLink(id: CampaignFeed.sixFor2026ID),
+                    link: CampaignComposeLink(id: CampaignFeed.sixFor2026ID, day: prompt?.day),
                     analyticsSource: source
                 )
             }
@@ -445,12 +466,26 @@ struct PayItForwardSheet: View {
 
 /// December Six for '26 ask. Shown only while that campaign window is active.
 private struct SixFor2026PayItForwardCard: View {
+    var headline: String
+    var progress: String?
     var action: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(SixFor2026PayItForwardCopy.title)
-                .font(Theme.body(15, weight: .semibold))
+            HStack(alignment: .firstTextBaseline) {
+                Text(SixFor2026HomePrompt.eyebrow)
+                    .font(Theme.body(12, weight: .semibold))
+                    .foregroundStyle(Theme.primary)
+                Spacer(minLength: 8)
+                if let progress {
+                    Text(progress)
+                        .font(Theme.body(12, weight: .semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+
+            Text(headline)
+                .font(Theme.display(20, weight: .semibold))
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -461,15 +496,16 @@ private struct SixFor2026PayItForwardCard: View {
 
             Button(action: action) {
                 Text(SixFor2026PayItForwardCopy.cta)
-                    .font(Theme.body(14, weight: .semibold))
+                    .font(Theme.body(15, weight: .semibold))
                     .foregroundStyle(Theme.onPrimary)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 11)
+                    .padding(.vertical, 12)
                     .background(Theme.ctaGradient, in: Capsule())
             }
             .buttonStyle(.plain)
             .padding(.top, 2)
             .accessibilityLabel(SixFor2026PayItForwardCopy.cta)
+            .accessibilityHint("Opens a thank-you note")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

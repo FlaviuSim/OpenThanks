@@ -37,6 +37,9 @@ struct FeedView: View {
     @State private var campaignConfigCTA: String?
     @State private var six26ClaimMessage: String?
     @State private var six26ClaimBusy = false
+    /// True for the visit that is allowed to show the daily Six for '26 ask.
+    @State private var six26HomePromptVisible = false
+    @State private var six26HomePromptDay: String?
     @State private var homeCalendarSuggestion: CalendarServerAPI.Suggestion?
     @State private var homeCalendarSuggestionDismissedDay: String?
     @State private var scope: Scope = .personal
@@ -641,6 +644,9 @@ struct FeedView: View {
             await campaign.refresh()
             campaignConfigCTA = await CompetitionConfigService.refresh().cta
         }
+        .task(id: six26HomePromptTaskID) {
+            await resolveSixFor2026HomePrompt()
+        }
         .task(id: isSelected) {
             guard isSelected, !isGuestMode, CalendarServerSyncConsent.hasConsented else { return }
             if let today = try? await CalendarServerAPI.todaySuggestion() {
@@ -708,7 +714,25 @@ struct FeedView: View {
                 .padding(.top, shouldShowCalendarBanner ? 4 : 10)
                 .padding(.bottom, 4)
             }
-            if !isGuestMode,
+            if !isGuestMode, campaign.feed?.isSixFor2026 == true {
+                if six26HomePromptVisible, let card = six26HomePromptCard {
+                    SixFor2026HomePromptCard(
+                        content: card.content,
+                        onThank: { thankFromSix26Home(card.prompt) },
+                        onDismiss: dismissSix26HomePrompt
+                    )
+                    .padding(.horizontal, 16)
+                    .padding(.top, shouldShowCalendarBanner ? 4 : 10)
+                    .padding(.bottom, 4)
+                    .onAppear { captureSix26HomePromptShown(day: card.content.promptDay) }
+                }
+                if showsSixFor2026ClaimBanner {
+                    sixFor2026ClaimBanner
+                        .padding(.horizontal, 16)
+                        .padding(.top, six26HomePromptVisible ? 0 : (shouldShowCalendarBanner ? 4 : 10))
+                        .padding(.bottom, 4)
+                }
+            } else if !isGuestMode,
                let prompt = campaign.todayPrompt,
                let content = CampaignPromptCardModel.content(
                    feedTitle: campaign.feed?.title,
@@ -719,11 +743,7 @@ struct FeedView: View {
                    feedCTA: campaign.feed?.cta,
                    configCTA: campaignConfigCTA,
                    daysSent: campaign.daysSent,
-                   totalDays: campaign.progressTotal,
-                   dayNoun: campaign.feed?.isSixFor2026 == true ? "Slot" : "Day",
-                   pendingCount: campaign.feed?.isSixFor2026 == true
-                       ? max(campaign.sixFor2026Pending.count, 0)
-                       : nil
+                   totalDays: campaign.progressTotal
                ) {
                 CampaignPromptCard(content: content, onSend: { thankFromCampaign(prompt) })
                     .padding(.horizontal, 16)
@@ -738,11 +758,6 @@ struct FeedView: View {
                             await campaign.refreshProgress(authorId: userId)
                         }
                     }
-                if campaign.feed?.isSixFor2026 == true, showsSixFor2026ClaimBanner {
-                    sixFor2026ClaimBanner
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 4)
-                }
             }
             if isGuestMode {
                 Text("Browsing free. Sign in when you’re ready to send or keep one.")
@@ -757,7 +772,83 @@ struct FeedView: View {
     }
 
     private var hasTopHomeBanner: Bool {
-        shouldShowCalendarBanner || campaign.todayPrompt != nil
+        shouldShowCalendarBanner || six26HomePromptVisible || showsNovemberCampaignPrompt
+    }
+
+    private var showsNovemberCampaignPrompt: Bool {
+        guard !isGuestMode, campaign.feed?.isSixFor2026 != true else { return false }
+        return campaign.todayPrompt != nil
+    }
+
+    private var six26HomePromptTaskID: String {
+        guard campaign.feed?.isSixFor2026 == true else { return "off" }
+        let blocked = (showCompose || feedSheet != nil) ? "blocked" : "open"
+        return "\(campaign.sixFor2026TodayYMD() ?? "")|\(isSelected)|\(blocked)|\(auth.userId?.uuidString ?? "")"
+    }
+
+    private struct Six26HomePromptPresentation {
+        var content: SixFor2026HomePromptContent
+        var prompt: CampaignPrompt
+    }
+
+    private var six26HomePromptCard: Six26HomePromptPresentation? {
+        guard let prompt = campaign.sixFor2026DailyPrompt(),
+              let content = SixFor2026HomePrompt.content(
+                  seed: SixFor2026PromptSeed(day: prompt.day, theme: prompt.theme, prompt: prompt.prompt),
+                  counted: campaign.daysSent ?? 0,
+                  total: campaign.progressTotal
+              )
+        else { return nil }
+        return Six26HomePromptPresentation(content: content, prompt: prompt)
+    }
+
+    /// Shows the ask on the first open Home visit of the day. Does not ask for
+    /// notification permission here — that sheet was covering the thank-you button.
+    private func resolveSixFor2026HomePrompt() async {
+        guard isSelected, !isGuestMode, campaign.feed?.isSixFor2026 == true else { return }
+        guard !showCompose, feedSheet == nil else { return }
+        if let userId = auth.userId {
+            await campaign.refreshProgress(authorId: userId)
+        }
+        guard !Task.isCancelled else { return }
+        guard let today = campaign.sixFor2026TodayYMD() else { return }
+        let slotDays = (campaign.sixFor2026Counted + campaign.sixFor2026Pending).map(\.dayYMD)
+        let finished = campaign.daysSent != nil && (campaign.daysSent ?? 0) >= campaign.progressTotal
+        if finished || SixFor2026HomePromptGate.alreadySent(todayYMD: today, slotDays: slotDays) {
+            six26HomePromptVisible = false
+            return
+        }
+        if six26HomePromptVisible, six26HomePromptDay == today { return }
+        let begin = SixFor2026HomePromptGate.mayBegin(
+            todayYMD: today,
+            qualified: campaign.daysSent ?? 0,
+            total: campaign.progressTotal,
+            alreadySentToday: SixFor2026HomePromptGate.alreadySent(todayYMD: today, slotDays: slotDays),
+            memory: SixFor2026HomePromptStore.load()
+        )
+        six26HomePromptDay = begin ? today : six26HomePromptDay
+        six26HomePromptVisible = begin
+    }
+
+    private func captureSix26HomePromptShown(day: Int) {
+        guard let today = campaign.sixFor2026TodayYMD(), let id = campaign.feed?.id else { return }
+        SixFor2026HomePromptStore.markShown(today)
+        Analytics.campaignPromptShown(campaign: id, day: day)
+    }
+
+    private func dismissSix26HomePrompt() {
+        if let today = campaign.sixFor2026TodayYMD() {
+            SixFor2026HomePromptStore.markDismissed(today)
+        }
+        six26HomePromptVisible = false
+    }
+
+    private func thankFromSix26Home(_ prompt: CampaignPrompt) {
+        if let today = campaign.sixFor2026TodayYMD() {
+            SixFor2026HomePromptStore.markStarted(today)
+        }
+        six26HomePromptVisible = false
+        thankFromCampaign(prompt)
     }
 
     private func thankFromCampaign(_ prompt: CampaignPrompt) {

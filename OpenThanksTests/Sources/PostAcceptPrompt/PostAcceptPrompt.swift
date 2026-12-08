@@ -224,10 +224,22 @@ enum PayItForwardPromptCopy {
 
 /// December card at the top of the post-accept sheet.
 enum SixFor2026PayItForwardCopy {
-    static let title = "Your turn: thank six people this December."
-    static let body = "Join Six for '26. Thank six people on six different days in December, and have them accept publicly."
-    static let cta = "Start Six for '26"
+    static let title = "Someone who made your year."
+    static let body = "Six people, on six different days in December. They need to accept publicly."
+    static let cta = "Thank someone now"
     static let analyticsSource = "pay_it_forward_six_for_2026"
+
+    /// Remote theme when the feed has one. Otherwise the standing title.
+    static func headline(person: String?) -> String {
+        let trimmed = person?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return trimmed.isEmpty ? title : trimmed
+    }
+
+    static func progress(counted: Int, total: Int) -> String {
+        let goal = max(total, 1)
+        let done = min(max(counted, 0), goal)
+        return "\(done) of \(goal)"
+    }
 }
 
 /// Home coachmark above the compose FAB.
