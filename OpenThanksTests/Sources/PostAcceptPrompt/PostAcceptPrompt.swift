@@ -107,7 +107,6 @@ enum PayItForwardPromptCopy {
     static let notNow = "Not now"
     static let choosePrompt = "Who will you thank?"
     static let calendarSection = "From today’s meetings"
-    static let calendarEmpty = "No clear meeting faces yet today."
     static let remindDetail = "We’ll nudge you this evening with a blank note ready."
 
     /// First word of the sender's name, matching the previous sheet.
