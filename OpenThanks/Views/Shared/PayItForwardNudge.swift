@@ -106,47 +106,49 @@ struct PayItForwardNudgeCard: View {
 
     // MARK: Calendar
 
+    /// Only show after load, and only when there is something useful:
+    /// meeting chips, or a connect CTA. Skip the empty “no faces” state.
+    private var showsCalendarBlock: Bool {
+        guard facesLoaded else { return false }
+        if calendarConnected { return !faces.isEmpty }
+        return true
+    }
+
     @ViewBuilder
     private var calendarBlock: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(PayItForwardPromptCopy.calendarSection)
-                .font(Theme.body(13, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
+        if showsCalendarBlock {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(PayItForwardPromptCopy.calendarSection)
+                    .font(Theme.body(13, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
 
-            if !facesLoaded {
-                ProgressView()
-                    .controlSize(.small)
-                    .tint(Theme.primary)
-            } else if calendarConnected, !faces.isEmpty {
-                FlowFaceChips(faces: faces) { face in
-                    choose(
-                        PayItForwardPromptCopy.choice(
-                            path: .calendarPerson,
-                            recipientName: face.personName,
-                            recipientEmail: face.email,
-                            meetingTitle: face.meetingTitle,
-                            messageOverride: face.starterMessage
+                if calendarConnected {
+                    FlowFaceChips(faces: faces) { face in
+                        choose(
+                            PayItForwardPromptCopy.choice(
+                                path: .calendarPerson,
+                                recipientName: face.personName,
+                                recipientEmail: face.email,
+                                meetingTitle: face.meetingTitle,
+                                messageOverride: face.starterMessage
+                            )
                         )
-                    )
-                }
-            } else if calendarConnected {
-                Text(PayItForwardPromptCopy.calendarEmpty)
-                    .font(Theme.body(12))
-                    .foregroundStyle(Theme.textTertiary)
-            } else {
-                pathChip(
-                    title: PostAcceptPath.calendarConnect.chipTitle,
-                    systemImage: "calendar"
-                ) {
-                    if let onRequestCalendarConnect {
-                        onRequestCalendarConnect()
-                    } else {
-                        choose(PayItForwardPromptCopy.choice(path: .calendarConnect))
+                    }
+                } else {
+                    pathChip(
+                        title: PostAcceptPath.calendarConnect.chipTitle,
+                        systemImage: "calendar"
+                    ) {
+                        if let onRequestCalendarConnect {
+                            onRequestCalendarConnect()
+                        } else {
+                            choose(PayItForwardPromptCopy.choice(path: .calendarConnect))
+                        }
                     }
                 }
             }
+            .padding(.top, 4)
         }
-        .padding(.top, 4)
     }
 
     // MARK: Remind
