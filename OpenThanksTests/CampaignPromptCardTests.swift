@@ -167,4 +167,107 @@ final class CampaignPromptCardTests: XCTestCase {
         XCTAssertNil(card?.eyebrow)
     }
     #endif
+
+    func testSixFor2026AskNamesAPersonAndOpensWithOneAction() {
+        let seed = SixFor2026PromptSeed(
+            day: 2,
+            theme: " Someone who made you laugh ",
+            prompt: " Thank someone who made you laugh this year — a real laugh, on a day that needed it. "
+        )
+        let card = SixFor2026HomePrompt.content(seed: seed, counted: 2, total: 6)
+        XCTAssertEqual(card?.person, "Someone who made you laugh")
+        XCTAssertEqual(card?.detail, "Thank someone who made you laugh this year — a real laugh, on a day that needed it.")
+        XCTAssertEqual(card?.progress, "2 of 6")
+        XCTAssertEqual(card?.actionTitle, "Thank someone now")
+        XCTAssertEqual(card?.dismissTitle, "Not today")
+        XCTAssertEqual(card?.promptDay, 2)
+        XCTAssertEqual(CampaignPromptCardModel.tapEvent, "campaign_prompt_tapped")
+
+        let chrome = [
+            card?.eyebrow,
+            card?.progress,
+            card?.actionTitle,
+            card?.dismissTitle,
+        ].compactMap { $0 }.joined(separator: "\n")
+        for banned in ["watch", "slot", "counted", "pending", "Thank them"] {
+            XCTAssertFalse(chrome.localizedCaseInsensitiveContains(banned), chrome)
+        }
+
+        let repeated = SixFor2026HomePrompt.content(
+            seed: SixFor2026PromptSeed(day: 1, theme: seed.prompt, prompt: seed.prompt),
+            counted: 0,
+            total: 6
+        )
+        XCTAssertEqual(repeated?.detail, "")
+        XCTAssertEqual(repeated?.progress, "0 of 6")
+        XCTAssertNil(SixFor2026HomePrompt.content(
+            seed: SixFor2026PromptSeed(day: 1, theme: "A friend", prompt: "  "),
+            counted: 0,
+            total: 6
+        ))
+    }
+
+    func testSixFor2026PersonChangesWithTheCalendarDay() {
+        let prompts = (1...6).map { day in
+            SixFor2026PromptSeed(day: day, theme: "Person \(day)", prompt: "Thank person \(day).")
+        }
+        XCTAssertEqual(SixFor2026HomePrompt.seed(onYMD: "2026-12-01", prompts: prompts)?.day, 1)
+        XCTAssertEqual(SixFor2026HomePrompt.seed(onYMD: "2026-12-06", prompts: prompts)?.day, 6)
+        XCTAssertEqual(SixFor2026HomePrompt.seed(onYMD: "2026-12-07", prompts: prompts)?.day, 1)
+        XCTAssertEqual(SixFor2026HomePrompt.seed(onYMD: "2026-12-08", prompts: prompts)?.theme, "Person 2")
+        XCTAssertEqual(SixFor2026HomePrompt.seed(onYMD: "2026-12-31", prompts: prompts)?.day, 1)
+        XCTAssertEqual(
+            SixFor2026HomePrompt.seed(onYMD: "not-a-day", prompts: prompts.reversed())?.day,
+            1
+        )
+        XCTAssertNil(SixFor2026HomePrompt.seed(onYMD: "2026-12-08", prompts: []))
+    }
+
+    func testSixFor2026HomeAskShowsOncePerDayUntilTheyStartOrFinish() {
+        let fresh = SixFor2026HomePromptMemory()
+        XCTAssertTrue(begin("2026-12-08", qualified: 2, sentToday: false, memory: fresh))
+        XCTAssertFalse(begin("2026-12-08", qualified: 6, sentToday: false, memory: fresh))
+        XCTAssertFalse(begin("2026-12-08", qualified: 1, sentToday: true, memory: fresh))
+        XCTAssertFalse(begin("nope", qualified: 0, sentToday: false, memory: fresh))
+        XCTAssertTrue(SixFor2026HomePromptGate.alreadySent(
+            todayYMD: "2026-12-08",
+            slotDays: ["2026-12-07", "2026-12-08"]
+        ))
+        XCTAssertFalse(SixFor2026HomePromptGate.alreadySent(
+            todayYMD: "2026-12-08",
+            slotDays: ["2026-12-07"]
+        ))
+
+        let name = "SixFor2026HomePromptTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        XCTAssertTrue(begin("2026-12-08", memory: SixFor2026HomePromptStore.load(from: defaults)))
+        SixFor2026HomePromptStore.markShown("2026-12-08", in: defaults)
+        XCTAssertFalse(begin("2026-12-08", memory: SixFor2026HomePromptStore.load(from: defaults)))
+        XCTAssertTrue(begin("2026-12-09", memory: SixFor2026HomePromptStore.load(from: defaults)))
+
+        SixFor2026HomePromptStore.markDismissed("2026-12-09", in: defaults)
+        XCTAssertFalse(begin("2026-12-09", memory: SixFor2026HomePromptStore.load(from: defaults)))
+        SixFor2026HomePromptStore.markStarted("2026-12-10", in: defaults)
+        XCTAssertFalse(begin("2026-12-10", memory: SixFor2026HomePromptStore.load(from: defaults)))
+        SixFor2026HomePromptStore.markShown("not a day", in: defaults)
+        XCTAssertEqual(SixFor2026HomePromptStore.load(from: defaults).shownYMD, "2026-12-08")
+    }
+
+    private func begin(
+        _ today: String,
+        qualified: Int = 0,
+        sentToday: Bool = false,
+        memory: SixFor2026HomePromptMemory
+    ) -> Bool {
+        SixFor2026HomePromptGate.mayBegin(
+            todayYMD: today,
+            qualified: qualified,
+            total: 6,
+            alreadySentToday: sentToday,
+            memory: memory
+        )
+    }
 }

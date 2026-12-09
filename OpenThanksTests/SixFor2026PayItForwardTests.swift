@@ -41,15 +41,19 @@ final class SixFor2026PayItForwardTests: XCTestCase {
     }
 
     func testCopyIsTheDecemberAskWithoutPrizesOrWatch() {
-        XCTAssertEqual(
-            SixFor2026PayItForwardCopy.title,
-            "Your turn: thank six people this December."
-        )
+        XCTAssertEqual(SixFor2026PayItForwardCopy.title, "Someone who made your year.")
         XCTAssertEqual(
             SixFor2026PayItForwardCopy.body,
-            "Join Six for '26. Thank six people on six different days in December, and have them accept publicly."
+            "Six people, on six different days in December. They need to accept publicly."
         )
-        XCTAssertEqual(SixFor2026PayItForwardCopy.cta, "Start Six for '26")
+        XCTAssertEqual(SixFor2026PayItForwardCopy.cta, "Thank someone now")
+        XCTAssertEqual(
+            SixFor2026PayItForwardCopy.headline(person: " Someone who had your back "),
+            "Someone who had your back"
+        )
+        XCTAssertEqual(SixFor2026PayItForwardCopy.headline(person: "  "), SixFor2026PayItForwardCopy.title)
+        XCTAssertEqual(SixFor2026PayItForwardCopy.progress(counted: 2, total: 6), "2 of 6")
+        XCTAssertEqual(SixFor2026PayItForwardCopy.progress(counted: 9, total: 6), "6 of 6")
         XCTAssertEqual(
             SixFor2026PayItForwardCopy.analyticsSource,
             "pay_it_forward_six_for_2026"
@@ -96,10 +100,8 @@ final class SixFor2026PayItForwardTests: XCTestCase {
 
     #if !canImport(PostAcceptPrompt)
     func testFeedContainsUsesThatWindowAndTheCardRequiresSixFor2026() {
-        XCTAssertEqual(
-            SixFor2026PayItForwardCopy.cta,
-            "Start \(CampaignFeed.sixFor2026CardTitle)"
-        )
+        XCTAssertEqual(SixFor2026PayItForwardCopy.cta, "Thank someone now")
+        XCTAssertEqual(SixFor2026HomePrompt.actionTitle, SixFor2026PayItForwardCopy.cta)
         let six = makeFeed(
             id: CampaignFeed.sixFor2026ID,
             start: "2026-12-01",

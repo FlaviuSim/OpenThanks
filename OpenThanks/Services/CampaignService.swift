@@ -285,6 +285,32 @@ final class CampaignService {
         return feed.prompt(on: date)
     }
 
+    /// Person named on the home card and the post-accept ask.
+    /// Cycles the six prompts by calendar day so the ask changes before a public accept.
+    /// Slot progress stays on `daysSent`. `promptForUI()` still returns the next open slot.
+    func sixFor2026DailyPrompt(at date: Date = Date()) -> CampaignPrompt? {
+        guard let feed, feed.isSixFor2026 else { return nil }
+        let ymd = sixFor2026ClockYMD(at: date)
+        let seeds = feed.prompts.map {
+            SixFor2026PromptSeed(day: $0.day, theme: $0.theme, prompt: $0.prompt)
+        }
+        guard let seed = SixFor2026HomePrompt.seed(onYMD: ymd, prompts: seeds) else { return nil }
+        return feed.prompt(day: seed.day)
+    }
+
+    func sixFor2026TodayYMD(at date: Date = Date()) -> String? {
+        guard feed?.isSixFor2026 == true else { return nil }
+        let ymd = sixFor2026ClockYMD(at: date)
+        return ymd.isEmpty ? nil : ymd
+    }
+
+    private func sixFor2026ClockYMD(at date: Date) -> String {
+        #if DEBUG
+        if let debugDateYMD { return debugDateYMD }
+        #endif
+        return feed?.ymd(for: date) ?? ""
+    }
+
     /// Inside December: show next incomplete slot (1…6), not a calendar-day match.
     private func sixFor2026Prompt(onYMD ymd: String, feed: CampaignFeed) -> CampaignPrompt? {
         guard feed.contains(ymd: ymd) else { return nil }
