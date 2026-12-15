@@ -105,10 +105,9 @@ struct PendingShareSheet: View {
                     .sensoryFeedback(.success, trigger: copied)
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Send them the link")
+                        Text("Tap Below to Send")
                             .font(Theme.body(13, weight: .semibold))
                             .foregroundStyle(Theme.textTertiary)
-                            .textCase(.uppercase)
                             .tracking(0.4)
                             .padding(.leading, 4)
 

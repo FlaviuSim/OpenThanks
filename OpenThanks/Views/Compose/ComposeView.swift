@@ -3008,10 +3008,9 @@ struct SuccessView: View {
 
                 VStack(spacing: 20) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Send them the link")
+                        Text("Tap Below to Send")
                             .font(Theme.body(13, weight: .semibold))
                             .foregroundStyle(Theme.textTertiary)
-                            .textCase(.uppercase)
                             .tracking(0.4)
                             .padding(.leading, 4)
 
