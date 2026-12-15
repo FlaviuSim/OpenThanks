@@ -15,7 +15,6 @@
 		0A1FDEB4FA46C561A56A60F1 /* OpenThanksWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B6169C26020D6156BA7352D /* OpenThanksWatchApp.swift */; };
 		0ACC6D5C451B4F99A20FFA2E /* PostHog in Frameworks */ = {isa = PBXBuildFile; productRef = DF3638B7D67D53E1D3EFE1C9 /* PostHog */; };
 		0C049E5FFC0A097BBE0E6AA7 /* GuestBrowseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 515C4F13165EB2767AD27F51 /* GuestBrowseTests.swift */; };
-		A7E3C91B04D25F6A8B1C0E9D /* AnalyticsAuthResetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F8A2C6E1B9D03A75C4E8F21 /* AnalyticsAuthResetTests.swift */; };
 		0C6CA0E8E25AD8051362CF9D /* CalendarServerAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA10F1DE849ED7657701CD5D /* CalendarServerAPI.swift */; };
 		0D80918BB18839234016FE8F /* GratitudeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DCB2AE995D2A0DA927AC5FA /* GratitudeService.swift */; };
 		0E0B7260631600BF275998F2 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200E9036D46AAE66F6F99936 /* Assets.xcassets */; };
@@ -68,6 +67,7 @@
 		4B3FA8F7415E1F60674139C6 /* CompetitionConfigService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 306DB6F56AD7545C06377F68 /* CompetitionConfigService.swift */; };
 		4B8AA8E545E56B4034B9801E /* LoggingInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDCF02D5DBBDC8B993DFEE74 /* LoggingInView.swift */; };
 		4DB57AC6BE2F0C7305871D75 /* WidgetDeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A1AFB46289403C1927196AF /* WidgetDeepLink.swift */; };
+		4F30D7B6AEE6B72825060784 /* ScrollOffsetReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = D63AB3C9F67F20B78F0CBBEB /* ScrollOffsetReader.swift */; };
 		4F58BD3C4A545441F523C7A3 /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E451C434563DD8702080E34 /* WelcomeView.swift */; };
 		51AD9FD3314DFF645DF01D96 /* ThankSomeoneControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3E8479B2CFAA40A2312F23E /* ThankSomeoneControl.swift */; };
 		51AEA1DE5B36DB72CA20C66E /* PeopleListRouteView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45F8BA13C840F39C35B984D5 /* PeopleListRouteView.swift */; };
@@ -121,6 +121,7 @@
 		8919BA37DE030A47ABF439B9 /* EnjoyingOpenThanksSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE264FA309122871CC3FFB18 /* EnjoyingOpenThanksSheet.swift */; };
 		8A54DF9A1FBD61A881B5D86C /* ComposeDraftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA25F3F122BE0ABDACB69D0B /* ComposeDraftStore.swift */; };
 		8D9BF6AE672BFC3C51751D04 /* AppGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6E97DFE1D9EF71326B319E4 /* AppGroup.swift */; };
+		8DFB275C545508D8754216E7 /* AnalyticsAuthResetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95FCAE6972B5E0DCCAB88D51 /* AnalyticsAuthResetTests.swift */; };
 		8F58135D57989CF95689F8B7 /* AppNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96F3FD90C322331B012FD48F /* AppNavigation.swift */; };
 		90343B02F1B207F3E5682FE9 /* CampaignPromptCardModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19B8E23F00E3C27AF5CE139B /* CampaignPromptCardModel.swift */; };
 		9334F241FD77D164F8A1CE22 /* OpenThanksWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 619D90CE716A58A110F2F745 /* OpenThanksWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -343,7 +344,6 @@
 		45F8BA13C840F39C35B984D5 /* PeopleListRouteView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PeopleListRouteView.swift; sourceTree = "<group>"; };
 		475B3E155C6168A97BD17C48 /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
 		50A007648B028C626C69ADFB /* NotificationPermissionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationPermissionView.swift; sourceTree = "<group>"; };
-		4F8A2C6E1B9D03A75C4E8F21 /* AnalyticsAuthResetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsAuthResetTests.swift; sourceTree = "<group>"; };
 		515C4F13165EB2767AD27F51 /* GuestBrowseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuestBrowseTests.swift; sourceTree = "<group>"; };
 		52B30B77F9C031AFDEB1913A /* WatchVoiceDraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchVoiceDraftStore.swift; sourceTree = "<group>"; };
 		566D0B89EFB879E8449A998D /* CalendarGratitudeBackgroundRefresh.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarGratitudeBackgroundRefresh.swift; sourceTree = "<group>"; };
@@ -396,6 +396,7 @@
 		92D1758D44DAE99282D21567 /* .gitignore */ = {isa = PBXFileReference; path = .gitignore; sourceTree = "<group>"; };
 		92E3B1104D442F19A82701D6 /* OpenThanksWatchWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OpenThanksWatchWidgets.entitlements; sourceTree = "<group>"; };
 		93C5038208573746C9F0E519 /* AcceptPendingCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AcceptPendingCard.swift; sourceTree = "<group>"; };
+		95FCAE6972B5E0DCCAB88D51 /* AnalyticsAuthResetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsAuthResetTests.swift; sourceTree = "<group>"; };
 		962CD686ACB5AF014632B515 /* CalendarPromptCapTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalendarPromptCapTests.swift; sourceTree = "<group>"; };
 		96BE48F32BF8C307F7B06E34 /* GoogleCalendarAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleCalendarAuth.swift; sourceTree = "<group>"; };
 		96F3FD90C322331B012FD48F /* AppNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppNavigation.swift; sourceTree = "<group>"; };
@@ -446,6 +447,7 @@
 		CE3AF4417F7AEAB08341BC14 /* KeyboardAvoidance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardAvoidance.swift; sourceTree = "<group>"; };
 		CF9AE33FF10C535611242226 /* AppIcon-Ember@2x~ipad.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "AppIcon-Ember@2x~ipad.png"; sourceTree = "<group>"; };
 		D29750C4393F4810682B3BE0 /* PendingShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingShareSheet.swift; sourceTree = "<group>"; };
+		D63AB3C9F67F20B78F0CBBEB /* ScrollOffsetReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollOffsetReader.swift; sourceTree = "<group>"; };
 		D66AE23BAF71ABDD6B660279 /* ComposeLaunchBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeLaunchBridge.swift; sourceTree = "<group>"; };
 		D7C23B0A07E756083B98CD10 /* FirstThanksPromptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstThanksPromptTests.swift; sourceTree = "<group>"; };
 		D8C79753ED3DF022F58B0D63 /* UserBlockService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserBlockService.swift; sourceTree = "<group>"; };
@@ -732,6 +734,7 @@
 				45F8BA13C840F39C35B984D5 /* PeopleListRouteView.swift */,
 				27F0BE629D251F856F14F577 /* PostMediaViews.swift */,
 				88A5D66D50A0761C6FAB1E37 /* ReportContentSheet.swift */,
+				D63AB3C9F67F20B78F0CBBEB /* ScrollOffsetReader.swift */,
 				3D4EAE91F0F478F4C1931669 /* SeenByView.swift */,
 				C50E8C22954A863DB6F88C1B /* SheetSequencer.swift */,
 				5BB8D30CC35E32BFF4DAAD06 /* SixFor2026SlotTrackerView.swift */,
@@ -766,7 +769,7 @@
 			isa = PBXGroup;
 			children = (
 				92D1758D44DAE99282D21567 /* .gitignore */,
-				4F8A2C6E1B9D03A75C4E8F21 /* AnalyticsAuthResetTests.swift */,
+				95FCAE6972B5E0DCCAB88D51 /* AnalyticsAuthResetTests.swift */,
 				6C0C65AEF19FF11C2AF06D77 /* AppreciationSubmitTrackingTests.swift */,
 				316D5B8B505ED7C2CF3E6BD2 /* AppStoreReviewPromptTests.swift */,
 				962CD686ACB5AF014632B515 /* CalendarPromptCapTests.swift */,
@@ -1256,6 +1259,7 @@
 				6C538E48BED0F8D5D2DF4472 /* PostMediaViews.swift in Sources */,
 				3941394E94699B39AF29657B /* ProfileView.swift in Sources */,
 				08B31A59202DA1F3D19399E8 /* ReportContentSheet.swift in Sources */,
+				4F30D7B6AEE6B72825060784 /* ScrollOffsetReader.swift in Sources */,
 				0FD709772F318A58CCE2173D /* SeenByView.swift in Sources */,
 				985D66E76E069167F1534690 /* SettingsView.swift in Sources */,
 				A980B5486868AF2DB89FD401 /* SheetSequencer.swift in Sources */,
@@ -1288,7 +1292,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A7E3C91B04D25F6A8B1C0E9D /* AnalyticsAuthResetTests.swift in Sources */,
+				8DFB275C545508D8754216E7 /* AnalyticsAuthResetTests.swift in Sources */,
 				7C8BDE7EE5E824A6B45F6327 /* AppStoreReviewPromptTests.swift in Sources */,
 				32E8C5CE7850CACDFFB2B22D /* AppreciationSubmitTrackingTests.swift in Sources */,
 				8866625A98D8B6D0AC3B8239 /* CalendarPromptCapTests.swift in Sources */,

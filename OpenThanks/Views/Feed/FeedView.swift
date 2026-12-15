@@ -1359,7 +1359,7 @@ struct FeedView: View {
                 .animation(.easeInOut(duration: 0.28), value: pageLoading)
                 // UIScrollView KVO — PreferenceKey on LazyVStack often never moves on iOS 17.
                 .background {
-                    FeedScrollOffsetReader { offset in
+                    ScrollOffsetReader { offset in
                         guard page == scope else { return }
                         handleFeedScroll(to: offset)
                     }
@@ -2348,83 +2348,6 @@ private final class FeedScrollTracking {
     var ignoreUntil: Date = .distantPast
 }
 
-/// Observes the enclosing UIScrollView contentOffset (reliable on iOS 17; PreferenceKey
-/// on LazyVStack often never updates while scrolling).
-private struct FeedScrollOffsetReader: UIViewRepresentable {
-    var onChange: (CGFloat) -> Void
-    var onScrollView: ((UIScrollView) -> Void)? = nil
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(onChange: onChange, onScrollView: onScrollView)
-    }
-
-    func makeUIView(context: Context) -> UIView {
-        let view = UIView(frame: .zero)
-        view.isUserInteractionEnabled = false
-        view.backgroundColor = .clear
-        view.isHidden = true
-        return view
-    }
-
-    func updateUIView(_ uiView: UIView, context: Context) {
-        context.coordinator.onChange = onChange
-        context.coordinator.onScrollView = onScrollView
-        context.coordinator.attach(from: uiView)
-    }
-
-    final class Coordinator {
-        var onChange: (CGFloat) -> Void
-        var onScrollView: ((UIScrollView) -> Void)?
-        private weak var scrollView: UIScrollView?
-        private var observation: NSKeyValueObservation?
-        private var lastEmitted: CGFloat = .nan
-
-        init(onChange: @escaping (CGFloat) -> Void, onScrollView: ((UIScrollView) -> Void)?) {
-            self.onChange = onChange
-            self.onScrollView = onScrollView
-        }
-
-        func attach(from view: UIView) {
-            DispatchQueue.main.async { [weak self, weak view] in
-                guard let self, let view else { return }
-                guard let scroll = view.enclosingScrollView() else { return }
-                if self.scrollView === scroll { return }
-                self.observation?.invalidate()
-                self.scrollView = scroll
-                self.onScrollView?(scroll)
-                self.observation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] scrollView, _ in
-                    self?.emit(scrollView.contentOffset.y)
-                }
-                self.emit(scroll.contentOffset.y)
-            }
-        }
-
-        private func emit(_ y: CGFloat) {
-            // Skip sub-point jitter so SwiftUI isn’t woken every frame.
-            if lastEmitted.isFinite, abs(y - lastEmitted) < 4 { return }
-            lastEmitted = y
-            onChange(y)
-        }
-
-        deinit {
-            observation?.invalidate()
-        }
-    }
-}
-
-private extension UIView {
-    func enclosingScrollView() -> UIScrollView? {
-        var current: UIView? = self
-        while let view = current {
-            if let scroll = view as? UIScrollView {
-                return scroll
-            }
-            current = view.superview
-        }
-        return nil
-    }
-}
-
 private enum HomeSearchSpace {
     static let name = "homeFeedChrome"
 }
@@ -2789,7 +2712,7 @@ private struct HomeSearchResultsList<Content: View>: View {
                     }
                 }
                 .background {
-                    FeedScrollOffsetReader { offset in
+                    ScrollOffsetReader { offset in
                         if offset > 1 { scrollBox.keepVisible = true }
                     } onScrollView: { scroll in
                         scrollBox.scrollView = scroll

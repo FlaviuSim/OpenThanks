@@ -375,6 +375,8 @@ struct PendingAppreciationsView: View {
     @State private var busyId: UUID?
     @State private var errorMessage: String?
     @State private var didApplyHighlight = false
+    /// Compact nav “Pending” — only after a little scroll, keeps the page quiet at rest.
+    @State private var showSubtleTitle = false
 
     var body: some View {
         ScrollView {
@@ -404,10 +406,32 @@ struct PendingAppreciationsView: View {
             // Clear the floating tab bar so Edit / Send / Delete stay tappable.
             .tabChromeBottomPadding()
             .readableWidth()
+            .background {
+                ScrollOffsetReader { offset in
+                    let next = offset > 28
+                    if next != showSubtleTitle {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            showSubtleTitle = next
+                        }
+                    }
+                }
+            }
         }
         .background(Theme.background)
-        .navigationTitle("Pending Appreciations")
+        .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) {
+                Text("Pending")
+                    .font(Theme.body(15, weight: .semibold))
+                    .foregroundStyle(Theme.textSecondary)
+                    .opacity(showSubtleTitle ? 1 : 0)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityHidden(!showSubtleTitle)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Pending appreciations")
         .sheet(item: $sharing) { g in
             PendingShareSheet(gratitude: g)
                 .presentationDetents([.medium])
