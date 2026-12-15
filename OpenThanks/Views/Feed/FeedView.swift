@@ -131,12 +131,8 @@ struct FeedView: View {
     @FocusState private var searchFocused: Bool
     /// Collapses when scrolling down the feed; reveals on scroll up (Messages/Safari-style).
     @State private var searchBarVisible = true
-    @State private var lastScrollOffset: CGFloat = 0
-    /// Remember each pager page’s offset so My ↔ World doesn’t flash chrome open.
-    @State private var personalScrollOffset: CGFloat = 0
-    @State private var worldScrollOffset: CGFloat = 0
-    /// Skip direction changes caused by the bar itself collapsing/expanding.
-    @State private var ignoreScrollUntil: Date = .distantPast
+    /// Offset bookkeeping without per-frame `@State` writes (those hitch scrolling).
+    @State private var scrollTracking = FeedScrollTracking()
     /// Non-empty query keeps the bar visible even while scrolling.
     @State private var searchHasQuery = false
     /// Keyboard overlap of the home column. Zero when the column already sits above the keyboard.
@@ -575,6 +571,7 @@ struct FeedView: View {
                 topChrome
                     .simultaneousGesture(dismissSearchOnDrag)
                     .transition(.opacity.combined(with: .move(edge: .top)))
+                    .animation(Self.chromeHideAnimation, value: isTopChromeVisible)
             }
             if isSearchChromeVisible {
                 HomeProfileSearch(
@@ -611,6 +608,7 @@ struct FeedView: View {
                 .padding(.top, hasTopHomeBanner ? 6 : 10)
                 .padding(.bottom, 2)
                 .transition(.opacity.combined(with: .move(edge: .top)))
+                .animation(Self.chromeHideAnimation, value: isSearchChromeVisible)
                 .zIndex(2)
             }
 
@@ -636,8 +634,7 @@ struct FeedView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .simultaneousGesture(dismissSearchOnDrag)
         }
-        .animation(Self.chromeHideAnimation, value: isTopChromeVisible)
-        .animation(Self.chromeHideAnimation, value: isSearchChromeVisible)
+        // Animate chrome only — not the feed TabView resize (that stammers scrolling).
         .animation(.easeInOut(duration: 0.2), value: shouldShowCalendarBanner)
         .onAppear { calendarReminder.refresh() }
         .task {
@@ -1178,24 +1175,24 @@ struct FeedView: View {
     }
 
     private func storedScrollOffset(for page: Scope) -> CGFloat {
-        page == .personal ? personalScrollOffset : worldScrollOffset
+        page == .personal ? scrollTracking.personalOffset : scrollTracking.worldOffset
     }
 
     private func recordScrollOffset(_ offset: CGFloat, for page: Scope? = nil) {
         let target = page ?? scope
-        lastScrollOffset = offset
+        scrollTracking.lastOffset = offset
         if target == .personal {
-            personalScrollOffset = offset
+            scrollTracking.personalOffset = offset
         } else {
-            worldScrollOffset = offset
+            scrollTracking.worldOffset = offset
         }
     }
 
     /// Match top/bottom chrome to the page we’re landing on — no open flash.
     private func syncChromeToScope(_ page: Scope) {
         let offset = storedScrollOffset(for: page)
-        lastScrollOffset = offset
-        ignoreScrollUntil = Date().addingTimeInterval(0.34)
+        scrollTracking.lastOffset = offset
+        scrollTracking.ignoreUntil = Date().addingTimeInterval(0.34)
 
         if shouldKeepSearchVisible {
             searchBarVisible = true
@@ -1497,12 +1494,12 @@ struct FeedView: View {
         }
 
         // Collapsing the chrome resizes the ScrollView and can fake a direction change.
-        if Date() < ignoreScrollUntil {
+        if Date() < scrollTracking.ignoreUntil {
             recordScrollOffset(newOffset)
             return
         }
 
-        let delta = newOffset - lastScrollOffset
+        let delta = newOffset - scrollTracking.lastOffset
         // Ignore tiny jitter / rubber-band.
         guard abs(delta) >= 8 else {
             recordScrollOffset(newOffset)
@@ -1529,7 +1526,7 @@ struct FeedView: View {
         searchBarVisible = nextSearch
         chromeCollapsed = nextCollapsed
         // Cover the slide animation so the ScrollView resize doesn’t flip direction.
-        ignoreScrollUntil = Date().addingTimeInterval(0.34)
+        scrollTracking.ignoreUntil = Date().addingTimeInterval(0.34)
     }
 
     private var pendingHeader: some View {
@@ -2343,6 +2340,14 @@ struct AvatarView: View {
 
 // MARK: - Home people search
 
+/// Per-page scroll offsets without publishing every pixel to SwiftUI.
+private final class FeedScrollTracking {
+    var lastOffset: CGFloat = 0
+    var personalOffset: CGFloat = 0
+    var worldOffset: CGFloat = 0
+    var ignoreUntil: Date = .distantPast
+}
+
 /// Observes the enclosing UIScrollView contentOffset (reliable on iOS 17; PreferenceKey
 /// on LazyVStack often never updates while scrolling).
 private struct FeedScrollOffsetReader: UIViewRepresentable {
@@ -2372,6 +2377,7 @@ private struct FeedScrollOffsetReader: UIViewRepresentable {
         var onScrollView: ((UIScrollView) -> Void)?
         private weak var scrollView: UIScrollView?
         private var observation: NSKeyValueObservation?
+        private var lastEmitted: CGFloat = .nan
 
         init(onChange: @escaping (CGFloat) -> Void, onScrollView: ((UIScrollView) -> Void)?) {
             self.onChange = onChange
@@ -2387,10 +2393,17 @@ private struct FeedScrollOffsetReader: UIViewRepresentable {
                 self.scrollView = scroll
                 self.onScrollView?(scroll)
                 self.observation = scroll.observe(\.contentOffset, options: [.new]) { [weak self] scrollView, _ in
-                    self?.onChange(scrollView.contentOffset.y)
+                    self?.emit(scrollView.contentOffset.y)
                 }
-                self.onChange(scroll.contentOffset.y)
+                self.emit(scroll.contentOffset.y)
             }
+        }
+
+        private func emit(_ y: CGFloat) {
+            // Skip sub-point jitter so SwiftUI isn’t woken every frame.
+            if lastEmitted.isFinite, abs(y - lastEmitted) < 4 { return }
+            lastEmitted = y
+            onChange(y)
         }
 
         deinit {
