@@ -21,6 +21,42 @@ enum CalendarSelfIdentity {
         else { return false }
         return candidate == selfFullName
     }
+
+    static func emailLocalPart(_ email: String?) -> String? {
+        guard let email = email?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              email.contains("@")
+        else { return nil }
+        let local = String(email.split(separator: "@", maxSplits: 1, omittingEmptySubsequences: false).first ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return local.count >= 2 ? local : nil
+    }
+
+    /// Local-parts that still mean “me” for alternate addresses (flaviu@…, flsimihaian@…).
+    static func selfLocalParts(emails: Set<String>, fullName: String?) -> Set<String> {
+        var locals = Set(emails.compactMap(emailLocalPart))
+        guard let name = normalizedFullName(fullName) else { return locals }
+        let parts = name.split(separator: " ").map(String.init)
+        guard let first = parts.first, let last = parts.last,
+              first.count >= 2, last.count >= 2
+        else { return locals }
+        locals.insert(first)
+        locals.insert("\(first)\(last)")
+        locals.insert("\(first).\(last)")
+        locals.insert("\(first)_\(last)")
+        locals.insert("\(first.prefix(1))\(last)")
+        locals.insert("\(first.prefix(2))\(last)")
+        return locals
+    }
+
+    static func isSelfEmail(_ email: String?, selfEmails: Set<String>, selfFullName: String?) -> Bool {
+        guard let normalized = email?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
+              normalized.contains("@")
+        else { return false }
+        if selfEmails.contains(normalized) { return true }
+        let locals = selfLocalParts(emails: selfEmails, fullName: selfFullName)
+        guard let local = emailLocalPart(normalized) else { return false }
+        return locals.contains(local)
+    }
 }
 
 /// Prefers server AI suggestions; falls back to on-device today-only ranking while backfilling.
@@ -86,12 +122,22 @@ enum CalendarThankSuggestionService {
     ) -> CalendarServerAPI.Suggestion? {
         guard let suggestion = CalendarSuggestionSuppressStore.visibleSuggestion(suggestion, now: now)
         else { return nil }
-        if let email = suggestion.person_email?.lowercased(), selfEmails.contains(email) {
+        if CalendarSelfIdentity.isSelfEmail(
+            suggestion.person_email,
+            selfEmails: selfEmails,
+            selfFullName: selfFullName
+        ) {
             return nil
         }
         if suggestion.person_key.lowercased().hasPrefix("email:") {
             let email = String(suggestion.person_key.dropFirst("email:".count)).lowercased()
-            if selfEmails.contains(email) { return nil }
+            if CalendarSelfIdentity.isSelfEmail(
+                email,
+                selfEmails: selfEmails,
+                selfFullName: selfFullName
+            ) {
+                return nil
+            }
         }
         if CalendarSelfIdentity.matchesFullName(suggestion.person_name, selfFullName: selfFullName) {
             return nil

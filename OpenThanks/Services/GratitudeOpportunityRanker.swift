@@ -98,7 +98,11 @@ enum GratitudeOpportunityRanker {
         for meeting in relevant {
             guard passesNoiseFilter(meeting) else { continue }
             let others = meeting.otherAttendees.filter { attendee in
-                if let email = attendee.email?.lowercased(), normalizedSelf.contains(email) {
+                if CalendarSelfIdentity.isSelfEmail(
+                    attendee.email,
+                    selfEmails: normalizedSelf,
+                    selfFullName: normalizedSelfName
+                ) {
                     return false
                 }
                 if CalendarSelfIdentity.matchesFullName(
@@ -177,7 +181,11 @@ enum GratitudeOpportunityRanker {
         for meeting in relevant {
             guard passesNoiseFilter(meeting) else { continue }
             let others = meeting.otherAttendees.filter { attendee in
-                if let email = attendee.email?.lowercased(), normalizedSelf.contains(email) {
+                if CalendarSelfIdentity.isSelfEmail(
+                    attendee.email,
+                    selfEmails: normalizedSelf,
+                    selfFullName: normalizedSelfName
+                ) {
                     return false
                 }
                 if CalendarSelfIdentity.matchesFullName(
@@ -314,9 +322,13 @@ enum GratitudeOpportunityRanker {
             }
             if let name = g.recipientName?.lowercased(), !name.isEmpty {
                 keys.insert("name:\(name)")
+                let first = name.split(whereSeparator: { $0.isWhitespace }).first.map(String.init)
+                if let first, first.count >= 2 { keys.insert("name:\(first)") }
             }
             if let name = g.recipient?.fullName?.lowercased(), !name.isEmpty {
                 keys.insert("name:\(name)")
+                let first = name.split(whereSeparator: { $0.isWhitespace }).first.map(String.init)
+                if let first, first.count >= 2 { keys.insert("name:\(first)") }
             }
         }
         return keys
@@ -326,7 +338,19 @@ enum GratitudeOpportunityRanker {
         if let email = attendee.email?.lowercased(), keys.contains("email:\(email)") {
             return true
         }
+        if let local = CalendarSelfIdentity.emailLocalPart(attendee.email),
+           keys.contains("name:\(local)") {
+            return true
+        }
         if let name = attendee.name?.lowercased(), keys.contains("name:\(name)") {
+            return true
+        }
+        let first = attendee.name?
+            .lowercased()
+            .split(whereSeparator: { $0.isWhitespace })
+            .first
+            .map(String.init)
+        if let first, first.count >= 2, keys.contains("name:\(first)") {
             return true
         }
         return false
