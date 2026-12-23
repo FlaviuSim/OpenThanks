@@ -137,6 +137,9 @@ struct FeedView: View {
     @State private var searchHasQuery = false
     /// Keyboard overlap of the home column. Zero when the column already sits above the keyboard.
     @State private var homeKeyboardCover: CGFloat = 0
+    /// Height of the overlaid Home chrome (banners + search + picker). Used as a
+    /// scroll inset so hiding chrome does not resize the feed `ScrollView`.
+    @State private var homeOverlayHeight: CGFloat = 0
     /// Bumped to close people-search results (navigation, compose, drag on the feed).
     @State private var searchDismissNonce = 0
     /// Local guest sign-in sheet when no host callback/environment is wired.
@@ -562,16 +565,88 @@ struct FeedView: View {
         }
     }
 
-    /// Match the floating pill: slide + fade, not a hard height collapse.
-    private static let chromeHideAnimation = Animation.smooth(duration: 0.28)
-
     private func feedChromeStack(viewportHeight: CGFloat) -> some View {
+        // Overlay chrome on a full-size feed. Hiding banners/search used to
+        // shrink the page TabView for the whole slide, which resized both
+        // UIScrollViews mid-gesture and made 1.11 scrolling hitch.
+        ZStack(alignment: .top) {
+            feedPager
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .simultaneousGesture(dismissSearchOnDrag)
+
+            homeTopOverlay(viewportHeight: viewportHeight)
+        }
+        .animation(.easeInOut(duration: 0.2), value: shouldShowCalendarBanner)
+        .onPreferenceChange(HomeOverlayHeightKey.self) { height in
+            guard abs(homeOverlayHeight - height) > 0.5 else { return }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                homeOverlayHeight = height
+            }
+        }
+        .onAppear { calendarReminder.refresh() }
+        .task {
+            await campaign.refresh()
+            campaignConfigCTA = await CompetitionConfigService.refresh().cta
+        }
+        .task(id: six26HomePromptTaskID) {
+            await resolveSixFor2026HomePrompt()
+        }
+        .task(id: isSelected) {
+            guard isSelected, !isGuestMode, CalendarServerSyncConsent.hasConsented else { return }
+            if let today = try? await CalendarServerAPI.todaySuggestion() {
+                homeCalendarSuggestion = CalendarSuggestionSuppressStore.visibleSuggestion(today.suggestion)
+            }
+            await AppleCalendarHistoryUploader.uploadIfNeeded()
+        }
+        .onChange(of: isSelected) { _, selected in
+            if selected { calendarReminder.refresh() }
+        }
+        .onChange(of: scope) { _, next in
+            // Picker taps and feed drags already end search. Dismissing here too
+            // hid results when the page TabView republished its selection during layout.
+            // Keep chrome tucked if the destination page is already scrolled down —
+            // forcing it open made My ↔ World flash the menus for a beat.
+            syncChromeToScope(next)
+            if suppressNextScopeHaptic {
+                suppressNextScopeHaptic = false
+            } else {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                Analytics.capture("home_feed_scope_changed", [
+                    "scope": next == .personal ? "personal" : "world",
+                ])
+            }
+            // Prefetch the other scope once (generation-guarded; no-ops if already loaded).
+            Task { await prefetchOpposite(of: next) }
+        }
+    }
+
+    @ViewBuilder
+    private var feedPager: some View {
+        if isGuestMode {
+            // Guests only get World — no My Feed swipe target.
+            scopePage(for: .world)
+        } else {
+            // Page swipe between My Feed and World Feed (picker stays in sync).
+            TabView(selection: $scope) {
+                scopePage(for: .personal)
+                    .tag(Scope.personal)
+                scopePage(for: .world)
+                    .tag(Scope.world)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .id(feedPagerEpoch)
+        }
+    }
+
+    /// Banners + search + scope picker, drawn over the feed so collapsing them
+    /// does not change the feed `ScrollView` bounds.
+    private func homeTopOverlay(viewportHeight: CGFloat) -> some View {
         VStack(spacing: 0) {
             if isTopChromeVisible {
                 topChrome
                     .simultaneousGesture(dismissSearchOnDrag)
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-                    .animation(Self.chromeHideAnimation, value: isTopChromeVisible)
             }
             if isSearchChromeVisible {
                 HomeProfileSearch(
@@ -607,69 +682,17 @@ struct FeedView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, hasTopHomeBanner ? 6 : 10)
                 .padding(.bottom, 2)
-                .transition(.opacity.combined(with: .move(edge: .top)))
-                .animation(Self.chromeHideAnimation, value: isSearchChromeVisible)
                 .zIndex(2)
             }
 
-            VStack(spacing: 0) {
-                picker
-                if isGuestMode {
-                    // Guests only get World — no My Feed swipe target.
-                    scopePage(for: .world)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    // Page swipe between My Feed and World Feed (picker stays in sync).
-                    TabView(selection: $scope) {
-                        scopePage(for: .personal)
-                            .tag(Scope.personal)
-                        scopePage(for: .world)
-                            .tag(Scope.world)
-                    }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
-                    .id(feedPagerEpoch)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
+            picker
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+        .background(Theme.background)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: HomeOverlayHeightKey.self, value: proxy.size.height)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .simultaneousGesture(dismissSearchOnDrag)
-        }
-        // Animate chrome only — not the feed TabView resize (that stammers scrolling).
-        .animation(.easeInOut(duration: 0.2), value: shouldShowCalendarBanner)
-        .onAppear { calendarReminder.refresh() }
-        .task {
-            await campaign.refresh()
-            campaignConfigCTA = await CompetitionConfigService.refresh().cta
-        }
-        .task(id: six26HomePromptTaskID) {
-            await resolveSixFor2026HomePrompt()
-        }
-        .task(id: isSelected) {
-            guard isSelected, !isGuestMode, CalendarServerSyncConsent.hasConsented else { return }
-            if let today = try? await CalendarServerAPI.todaySuggestion() {
-                homeCalendarSuggestion = CalendarSuggestionSuppressStore.visibleSuggestion(today.suggestion)
-            }
-            await AppleCalendarHistoryUploader.uploadIfNeeded()
-        }
-        .onChange(of: isSelected) { _, selected in
-            if selected { calendarReminder.refresh() }
-        }
-        .onChange(of: scope) { _, next in
-            // Picker taps and feed drags already end search. Dismissing here too
-            // hid results when the page TabView republished its selection during layout.
-            // Keep chrome tucked if the destination page is already scrolled down —
-            // forcing it open made My ↔ World flash the menus for a beat.
-            syncChromeToScope(next)
-            if suppressNextScopeHaptic {
-                suppressNextScopeHaptic = false
-            } else {
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                Analytics.capture("home_feed_scope_changed", [
-                    "scope": next == .personal ? "personal" : "world",
-                ])
-            }
-            // Prefetch the other scope once (generation-guarded; no-ops if already loaded).
-            Task { await prefetchOpposite(of: next) }
         }
     }
 
@@ -1219,8 +1242,10 @@ struct FeedView: View {
 
         if pageLoading && pageEmpty {
             feedLoadingPlaceholder
+                .padding(.top, homeOverlayHeight)
         } else if let pageError, pageEmpty {
             feedErrorPlaceholder(message: pageError, page: page)
+                .padding(.top, homeOverlayHeight)
         } else if pageEmpty {
             emptyFeed(for: page)
         } else {
@@ -1318,6 +1343,7 @@ struct FeedView: View {
             .tabChromeBottomPadding()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .modifier(HomeFeedTopInset(height: homeOverlayHeight))
     }
 
     private func populatedFeed(
@@ -1359,7 +1385,7 @@ struct FeedView: View {
                 .animation(.easeInOut(duration: 0.28), value: pageLoading)
                 // UIScrollView KVO — PreferenceKey on LazyVStack often never moves on iOS 17.
                 .background {
-                    ScrollOffsetReader { offset in
+                    ScrollOffsetReader(emitThreshold: 8, pinsOffsetToTop: true) { offset in
                         guard page == scope else { return }
                         handleFeedScroll(to: offset)
                     }
@@ -1367,6 +1393,7 @@ struct FeedView: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await load(for: page) }
+            .modifier(HomeFeedTopInset(height: homeOverlayHeight))
             .onChange(of: scrollToPendingToken) { _, _ in
                 guard page == .personal else { return }
                 withAnimation(.easeInOut(duration: 0.35)) {
@@ -1523,9 +1550,14 @@ struct FeedView: View {
         let searchChanged = searchBarVisible != nextSearch
         let chromeChanged = chromeCollapsed != nextCollapsed
         guard searchChanged || chromeChanged else { return }
-        searchBarVisible = nextSearch
-        chromeCollapsed = nextCollapsed
-        // Cover the slide animation so the ScrollView resize doesn’t flip direction.
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            searchBarVisible = nextSearch
+            chromeCollapsed = nextCollapsed
+        }
+        // Overlay height snaps with chrome; ignore the inset jump so it doesn’t
+        // look like a reverse scroll and immediately reopen the banners.
         scrollTracking.ignoreUntil = Date().addingTimeInterval(0.34)
     }
 
@@ -2350,6 +2382,28 @@ private final class FeedScrollTracking {
 
 private enum HomeSearchSpace {
     static let name = "homeFeedChrome"
+}
+
+private enum HomeOverlayHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+/// Keeps pull-to-refresh and the first card below the overlaid Home chrome
+/// without shrinking the `ScrollView` when banners hide.
+private struct HomeFeedTopInset: ViewModifier {
+    var height: CGFloat
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .top, spacing: 0) {
+            Color.clear
+                .frame(height: max(height, 0))
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
+    }
 }
 
 /// Tracks the results list's scroll view without publishing on every pixel.
