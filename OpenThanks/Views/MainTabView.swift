@@ -504,30 +504,35 @@ struct MainTabView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .bottom) {
-            if showFloatingChrome {
-                floatingChrome
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            Group {
+                if showFloatingChrome {
+                    floatingChrome
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
             }
+            // Animate the floating pill only. A stack-wide animation re-timed
+            // Home layout while the feed was scrolling and hitching 1.11.
+            .animation(.smooth(duration: 0.28), value: showFloatingChrome)
         }
         .overlay(alignment: .bottomTrailing) {
-            if shouldShowFirstSendTip {
-                VStack(alignment: .trailing, spacing: 0) {
-                    firstSendTipOverlay
-                        .padding(.leading, 20)
-                        .padding(.trailing, 16)
-                    // Clearance under the tip so it sits above the FAB.
-                    Color.clear
-                        .frame(height: 96)
-                        .allowsHitTesting(false)
+            Group {
+                if shouldShowFirstSendTip {
+                    VStack(alignment: .trailing, spacing: 0) {
+                        firstSendTipOverlay
+                            .padding(.leading, 20)
+                            .padding(.trailing, 16)
+                        // Clearance under the tip so it sits above the FAB.
+                        Color.clear
+                            .frame(height: 96)
+                            .allowsHitTesting(false)
+                    }
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .zIndex(20)
                 }
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
-                .zIndex(20)
             }
+            .animation(.easeInOut(duration: 0.22), value: shouldShowFirstSendTip)
         }
         .ignoresSafeArea(.keyboard)
-        .animation(.smooth(duration: 0.28), value: homeSearchActive)
-        .animation(.smooth(duration: 0.28), value: homeChromeCollapsed)
-        .animation(.easeInOut(duration: 0.22), value: shouldShowFirstSendTip)
     }
 
     /// Pill + FAB hide during search and when the feed chrome is scrolled away.
