@@ -69,17 +69,19 @@ struct GuestBrowseShell: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            if !searchActive && !chromeCollapsed {
-                guestChrome
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                    .padding(.bottom, 12)
+            Group {
+                if !searchActive && !chromeCollapsed {
+                    guestChrome
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .padding(.bottom, 12)
+                }
             }
+            // Keep the hide animation on the guest pill, not the feed underneath.
+            .animation(.easeInOut(duration: 0.2), value: searchActive || chromeCollapsed)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
         .ignoresSafeArea(.keyboard)
-        .animation(.easeInOut(duration: 0.2), value: searchActive)
-        .animation(.easeInOut(duration: 0.2), value: chromeCollapsed)
         .sheet(isPresented: $showSignIn) {
             WelcomeView(
                 headline: signInReason.headline,
