@@ -131,6 +131,8 @@ struct ComposeView: View {
     @State private var didPrefill = false
     @State private var didTrackFormStart = false
     @State private var didCompleteSend = false
+    /// After “Thank someone else”, ignore the incoming `editing` note so save creates.
+    @State private var startedFreshComposeAfterShare = false
     /// One id for every PostHog event from this open of the form.
     @State private var formSessionId = UUID().uuidString.lowercased()
     @State private var formOpenedAt = Date()
@@ -286,7 +288,10 @@ struct ComposeView: View {
         return (pack.experiment, pack.variant.rawValue)
     }
 
-    private var editingTarget: Gratitude? { activeEditing ?? editing }
+    private var editingTarget: Gratitude? {
+        if startedFreshComposeAfterShare { return activeEditing }
+        return activeEditing ?? editing
+    }
     private var isEditing: Bool { editingTarget != nil }
     /// Watch / pending row that still has nobody to notify.
     private var isFirstDelivery: Bool { editingTarget?.hasNoRecipient == true }
@@ -406,6 +411,7 @@ struct ComposeView: View {
                     formSessionId: formSessionId,
                     onEdit: { beginEditing(self.created ?? created) },
                     onDone: { finishPostSaveFlow() },
+                    onThankSomeoneElse: { startFreshComposeAfterShare() },
                     onUpdated: { updated in onSaved?(updated) }
                 )
                 .id(shareScreenIdentity(self.created ?? created))
@@ -419,7 +425,8 @@ struct ComposeView: View {
                     saveButton: saveButtonUsed,
                     formSessionId: formSessionId,
                     onEdit: { beginEditing(created) },
-                    onDone: { finishPostSaveFlow() }
+                    onDone: { finishPostSaveFlow() },
+                    onThankSomeoneElse: { startFreshComposeAfterShare() }
                 )
                 .id(shareScreenIdentity(created))
             }
@@ -2855,6 +2862,31 @@ struct ComposeView: View {
             && !domain.contains("@")
     }
 
+    /// Leave the post-send share screen and open a blank composer.
+    /// Previous recipient, message, and media stay cleared; the sent note is kept.
+    private func startFreshComposeAfterShare() {
+        startedFreshComposeAfterShare = true
+        offerEnjoymentPrompt = false
+        didCompleteSend = false
+        didTrackFormStart = false
+        formSessionId = UUID().uuidString.lowercased()
+        formOpenedAt = Date()
+        priorErrorCount = 0
+        saveButtonUsed = nil
+        sendFailed = false
+        sending = false
+        error = nil
+        suppressAbandonTracking = false
+        pendingMessageInsert = nil
+        pendingCaretAtEnd = false
+        emojiTrayExpanded = false
+        showAddLinkSheet = false
+        Task { await dictation.finishListening() }
+        reset()
+        trackFormStartIfNeeded()
+        autofocusComposerIfNeeded()
+    }
+
     private func reset() {
         recipient = ""
         message = ""
@@ -2884,9 +2916,8 @@ struct ComposeView: View {
         recipientSearchFinished = false
         didClearRecipient = false
         didPrefill = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            messageFocused = true
-        }
+        messageFocused = false
+        recipientFocused = false
     }
 }
 
@@ -2958,6 +2989,7 @@ struct SuccessView: View {
     var formSessionId: String? = nil
     var onEdit: () -> Void
     var onDone: () -> Void
+    var onThankSomeoneElse: () -> Void
 
     @Environment(AuthService.self) private var auth
     @Environment(\.openURL) private var openURL
@@ -3062,6 +3094,17 @@ struct SuccessView: View {
                         onEdit()
                     }
                     .softNoteReveal(delay: 0.08)
+
+                    ShareActionRow(
+                        title: "Thank someone else",
+                        systemImage: "heart",
+                        subtitle: "Start a new appreciation"
+                    ) {
+                        trackThankSomeoneElse()
+                        onThankSomeoneElse()
+                    }
+                    .softNoteReveal(delay: 0.1)
+                    .accessibilityHint("Opens a blank composer")
                 }
                 .padding(.horizontal, 24)
 
@@ -3197,6 +3240,17 @@ struct SuccessView: View {
             formSessionId: formSessionId,
             button: button,
             channel: channel
+        )
+    }
+
+    private func trackThankSomeoneElse() {
+        trackShareButton("thank_someone_else")
+        Analytics.appreciationShareThankSomeoneElseTapped(
+            appreciationId: gratitude.id,
+            surface: "success",
+            source: analyticsSource,
+            saveButton: saveButton,
+            formSessionId: formSessionId
         )
     }
 

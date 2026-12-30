@@ -13,6 +13,7 @@ struct DeliverAppreciationView: View {
     var formSessionId: String? = nil
     var onEdit: () -> Void
     var onDone: () -> Void
+    var onThankSomeoneElse: () -> Void
     var onUpdated: ((Gratitude) -> Void)? = nil
 
     @Environment(AuthService.self) private var auth
@@ -86,6 +87,17 @@ struct DeliverAppreciationView: View {
                         onEdit()
                     }
                     .softNoteReveal(delay: 0.1)
+
+                    ShareActionRow(
+                        title: "Thank someone else",
+                        systemImage: "heart",
+                        subtitle: "Start a new appreciation"
+                    ) {
+                        trackThankSomeoneElse()
+                        thankSomeoneElse()
+                    }
+                    .softNoteReveal(delay: 0.12)
+                    .accessibilityHint("Opens a blank composer")
                 }
                 .padding(.horizontal, 24)
 
@@ -571,10 +583,22 @@ struct DeliverAppreciationView: View {
     private func finishAndDismiss() {
         recipientFocused = false
         Task {
-            if gratitude.hasNoRecipient, !UnsentDraftReminderStore.hasShared(id: gratitude.id) {
-                await UnsentDraftReminderStore.scheduleIfNeeded(for: gratitude)
-            }
+            await scheduleUnsentReminderIfNeeded()
             await MainActor.run { onDone() }
+        }
+    }
+
+    private func thankSomeoneElse() {
+        recipientFocused = false
+        Task {
+            await scheduleUnsentReminderIfNeeded()
+            await MainActor.run { onThankSomeoneElse() }
+        }
+    }
+
+    private func scheduleUnsentReminderIfNeeded() async {
+        if gratitude.hasNoRecipient, !UnsentDraftReminderStore.hasShared(id: gratitude.id) {
+            await UnsentDraftReminderStore.scheduleIfNeeded(for: gratitude)
         }
     }
 
@@ -627,6 +651,17 @@ struct DeliverAppreciationView: View {
             formSessionId: formSessionId,
             button: button,
             channel: channel
+        )
+    }
+
+    private func trackThankSomeoneElse() {
+        trackShareButton("thank_someone_else")
+        Analytics.appreciationShareThankSomeoneElseTapped(
+            appreciationId: gratitude.id,
+            surface: "deliver",
+            source: analyticsSource,
+            saveButton: saveButton,
+            formSessionId: formSessionId
         )
     }
 

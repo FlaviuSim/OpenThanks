@@ -564,6 +564,33 @@ enum Analytics {
         )
     }
 
+    /// Post-send share screen: start a blank compose for a different recipient.
+    static func appreciationShareThankSomeoneElseTapped(
+        appreciationId: UUID,
+        surface: String,
+        source: String? = nil,
+        saveButton: String? = nil,
+        formSessionId: String? = nil
+    ) {
+        var props: [String: Any] = [
+            "appreciation_id": appreciationId.uuidString.lowercased(),
+            "surface": surface,
+            "button": "thank_someone_else",
+            "button_label": "Thank someone else",
+        ]
+        if let source {
+            props["source"] = source
+            props["entry_button"] = source
+        }
+        if let saveButton, !saveButton.isEmpty {
+            props["save_button"] = saveButton
+        }
+        capture(
+            "appreciation_share_thank_someone_else_tapped",
+            formProps(props, formSessionId: formSessionId)
+        )
+    }
+
     /// Share-screen control tap — same event as the view, with `button` set.
     static func appreciationShareButtonTapped(
         button: String,
