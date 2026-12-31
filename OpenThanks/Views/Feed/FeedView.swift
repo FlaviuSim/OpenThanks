@@ -959,6 +959,7 @@ struct FeedView: View {
         FirstThanksCard(
             suggestions: firstThanksSuggestions,
             onSelect: { openFirstThanks($0) },
+            onWriteAnyone: openFirstThanksAnyone,
             onDismiss: dismissFirstThanksCard
         )
     }
@@ -991,6 +992,25 @@ struct FeedView: View {
             composeRecipientProfile = nil
             composeRecipient = relationship.title
         }
+        composeInitialMessage = nil
+        composeInspiredById = nil
+        composeInspiredByName = nil
+        composeAnalyticsSource = "first_thanks_card"
+        dismissSearchKeyboard()
+        showCompose = true
+    }
+
+    /// Blank composer: same Home compose cover, with no name or profile preset.
+    private func openFirstThanksAnyone() {
+        let visit = max(appVisits.number, 1)
+        Analytics.firstThanksCardTapped(
+            visitNumber: visit,
+            target: "anyone",
+            source: "anyone",
+            relationship: nil
+        )
+        composeRecipientProfile = nil
+        composeRecipient = nil
         composeInitialMessage = nil
         composeInspiredById = nil
         composeInspiredByName = nil

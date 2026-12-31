@@ -8,6 +8,7 @@ import SwiftUI
 struct FirstThanksCard: View {
     var suggestions: FirstThanksSuggestionSet
     var onSelect: (FirstThanksSuggestion) -> Void
+    var onWriteAnyone: () -> Void
     var onDismiss: () -> Void
 
     var body: some View {
@@ -32,6 +33,8 @@ struct FirstThanksCard: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             suggestionsBlock
+
+            writeAnyoneButton
 
             Button(action: onDismiss) {
                 Text("Not now")
@@ -125,6 +128,22 @@ struct FirstThanksCard: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Thank a \(relationship.title.lowercased())")
         }
+    }
+
+    /// Shown for both people rows and relationship chips so a first send is
+    /// not blocked when none of the suggestions fit.
+    private var writeAnyoneButton: some View {
+        Button(action: onWriteAnyone) {
+            Text("Write a thank-you to anyone")
+                .font(Theme.body(16, weight: .semibold))
+                .foregroundStyle(Theme.onPrimary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 13)
+                .background(Theme.ctaGradient, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Write a thank-you to anyone")
+        .accessibilityHint("Opens the composer with no recipient filled in.")
     }
 
     private var heartMark: some View {

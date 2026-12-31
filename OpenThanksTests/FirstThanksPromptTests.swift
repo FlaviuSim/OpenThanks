@@ -131,6 +131,60 @@ final class FirstThanksPromptTests: XCTestCase {
         ])
     }
 
+    // MARK: - Write-anyone button
+
+    func testWriteAnyoneButtonSitsBelowSuggestionsForPeopleAndRelationships() throws {
+        let card = try repoSource("OpenThanks/Views/Feed/FirstThanksCard.swift")
+        XCTAssertTrue(card.contains("var onWriteAnyone: () -> Void"))
+        XCTAssertTrue(card.contains("Text(\"Write a thank-you to anyone\")"))
+        XCTAssertTrue(card.contains("writeAnyoneButton"))
+        let anyoneButton = try functionBody("writeAnyoneButton", in: card)
+        XCTAssertTrue(anyoneButton.contains(".frame(maxWidth: .infinity)"))
+        XCTAssertTrue(anyoneButton.contains("Theme.ctaGradient"))
+
+        let bodyStart = try XCTUnwrap(card.range(of: "var body: some View"))
+        let body = String(card[bodyStart.lowerBound...])
+        let suggestions = try XCTUnwrap(body.range(of: "suggestionsBlock"))
+        let anyone = try XCTUnwrap(body.range(of: "writeAnyoneButton"))
+        let dismiss = try XCTUnwrap(body.range(of: "Button(action: onDismiss)"))
+        XCTAssertLessThan(suggestions.lowerBound, anyone.lowerBound)
+        XCTAssertLessThan(anyone.lowerBound, dismiss.lowerBound)
+
+        // The button is outside the people/relationships switch, so both kinds show it.
+        let suggestionsBlock = try functionBody("suggestionsBlock", in: card)
+        XCTAssertTrue(suggestionsBlock.contains("case .people:"))
+        XCTAssertTrue(suggestionsBlock.contains("case .relationships:"))
+        XCTAssertFalse(suggestionsBlock.contains("Write a thank-you to anyone"))
+    }
+
+    func testWriteAnyoneOpensBlankComposerAndTracksTheExistingTapEvent() throws {
+        let feed = try repoSource("OpenThanks/Views/Feed/FeedView.swift")
+        XCTAssertTrue(feed.contains("onWriteAnyone: openFirstThanksAnyone"))
+
+        let openAnyone = try functionBody("openFirstThanksAnyone", in: feed)
+        XCTAssertTrue(openAnyone.contains("Analytics.firstThanksCardTapped("))
+        XCTAssertTrue(openAnyone.contains("target: \"anyone\""))
+        XCTAssertTrue(openAnyone.contains("source: \"anyone\""))
+        XCTAssertTrue(openAnyone.contains("composeRecipientProfile = nil"))
+        XCTAssertTrue(openAnyone.contains("composeRecipient = nil"))
+        XCTAssertTrue(openAnyone.contains("composeAnalyticsSource = \"first_thanks_card\""))
+        XCTAssertTrue(openAnyone.contains("showCompose = true"))
+        XCTAssertFalse(openAnyone.contains("composeRecipient = relationship"))
+        XCTAssertFalse(openAnyone.contains("firstThanksProfiles"))
+
+        let analytics = try repoSource("OpenThanks/Services/Analytics.swift")
+        XCTAssertTrue(analytics.contains("first_thanks_card_tapped"))
+        XCTAssertTrue(analytics.contains("`anyone`"))
+    }
+
+    func testDisplayRulesStayTheSameAfterAddingTheAnyoneButton() {
+        XCTAssertFalse(show(visit: 1))
+        XCTAssertTrue(show(visit: 2))
+        XCTAssertFalse(show(visit: 2, dismissedOnVisit: 2))
+        XCTAssertFalse(show(hasSentThankYou: true, visit: 4))
+        XCTAssertEqual(FirstThanksSuggestions.resolve([]).kind, .relationships)
+    }
+
     // MARK: - Home view
 
     func testHomeViewFiresOnFirstShowAndReTapStillCounts() {
@@ -165,4 +219,43 @@ final class FirstThanksPromptTests: XCTestCase {
             dismissedOnVisit: dismissedOnVisit
         )
     }
+}
+
+private func repoSource(_ relative: String) throws -> String {
+    let url = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
+        .appendingPathComponent(relative)
+    return try String(contentsOf: url, encoding: .utf8)
+}
+
+private func functionBody(_ name: String, in source: String) throws -> String {
+    let marker = "func \(name)("
+    let computed = "var \(name):"
+    let start = source.range(of: marker) ?? source.range(of: computed)
+    guard let start,
+          let brace = source[start.upperBound...].firstIndex(of: "{")
+    else {
+        throw FirstThanksSourceMissing(name)
+    }
+    var depth = 0
+    var index = brace
+    while index < source.endIndex {
+        let character = source[index]
+        if character == "{" { depth += 1 }
+        if character == "}" {
+            depth -= 1
+            if depth == 0 {
+                return String(source[source.index(after: brace)..<index])
+            }
+        }
+        index = source.index(after: index)
+    }
+    throw FirstThanksSourceMissing("brace")
+}
+
+private struct FirstThanksSourceMissing: Error, CustomStringConvertible {
+    let name: String
+    init(_ name: String) { self.name = name }
+    var description: String { "Missing \(name)" }
 }
