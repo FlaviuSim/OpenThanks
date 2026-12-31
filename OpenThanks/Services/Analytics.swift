@@ -336,8 +336,8 @@ enum Analytics {
         ])
     }
 
-    /// `target` is `person` or `relationship`. `source` is `thanked_you`,
-    /// `calendar`, `recent`, or `relationship`. No names.
+    /// `target` is `person`, `relationship`, or `anyone`. `source` is `thanked_you`,
+    /// `calendar`, `recent`, `relationship`, or `anyone`. No names.
     static func firstThanksCardTapped(
         visitNumber: Int,
         target: String,
