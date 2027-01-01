@@ -270,4 +270,126 @@ final class CampaignPromptCardTests: XCTestCase {
             memory: memory
         )
     }
+
+    func testStart2027AskReplacesTheDecemberPromptOnNewYearsDayEastern() {
+        XCTAssertFalse(Start2027ThankYouPrompt.isActive(todayYMD: "2026-12-31"))
+        XCTAssertTrue(Start2027ThankYouPrompt.isActive(todayYMD: "2027-01-01"))
+        XCTAssertTrue(Start2027ThankYouPrompt.isActive(todayYMD: "2027-01-02"))
+        XCTAssertFalse(Start2027ThankYouPrompt.isActive(todayYMD: "not-a-day"))
+
+        let eastern = TimeZone(identifier: Start2027ThankYouPrompt.timeZoneID)!
+        XCTAssertFalse(Start2027ThankYouPrompt.isActive(
+            date: easternDate(year: 2026, month: 12, day: 31, hour: 23, minute: 59, zone: eastern),
+            timeZone: eastern
+        ))
+        XCTAssertTrue(Start2027ThankYouPrompt.isActive(
+            date: easternDate(year: 2027, month: 1, day: 1, hour: 0, minute: 0, zone: eastern),
+            timeZone: eastern
+        ))
+        // 9:00 p.m. Pacific on Dec 31 is already Jan 1 in New York.
+        XCTAssertTrue(Start2027ThankYouPrompt.isActive(
+            date: pacificDate(year: 2026, month: 12, day: 31, hour: 21, minute: 0),
+            timeZone: eastern
+        ))
+        XCTAssertFalse(Start2027ThankYouPrompt.isActive(
+            date: pacificDate(year: 2026, month: 12, day: 31, hour: 20, minute: 59),
+            timeZone: eastern
+        ))
+    }
+
+    func testStart2027AskIsOrdinaryAndOpensABlankThankYou() {
+        let card = Start2027ThankYouPrompt.content
+        XCTAssertEqual(card.ask, "Start 2027 with a thank-you")
+        XCTAssertEqual(card.actionTitle, "Thank someone")
+        XCTAssertEqual(card.dismissTitle, "Not today")
+        XCTAssertEqual(Start2027ThankYouPrompt.analyticsSource, "start_2027_thank_you")
+        XCTAssertNotEqual(Start2027ThankYouPrompt.analyticsSource, "campaign_home")
+
+        let visible = [card.ask, card.actionTitle, card.dismissTitle, card.accessibilityLabel]
+            .joined(separator: "\n")
+        for banned in ["$600", "challenge", "Six for '26", "Six for ’26", "donation", "prize", "payout", "slot", "counted", "claim"] {
+            XCTAssertFalse(visible.localizedCaseInsensitiveContains(banned), visible)
+        }
+    }
+
+    func testStart2027AskShowsOncePerDayAndIgnoresDecemberMemory() {
+        let fresh = SixFor2026HomePromptMemory()
+        XCTAssertFalse(Start2027ThankYouPromptGate.mayBegin(todayYMD: "2026-12-31", memory: fresh))
+        XCTAssertTrue(Start2027ThankYouPromptGate.mayBegin(todayYMD: "2027-01-01", memory: fresh))
+        XCTAssertFalse(Start2027ThankYouPromptGate.mayBegin(todayYMD: "nope", memory: fresh))
+
+        let name = "Start2027ThankYouPromptTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        defer { defaults.removePersistentDomain(forName: name) }
+
+        SixFor2026HomePromptStore.markShown("2026-12-31", in: defaults)
+        XCTAssertTrue(Start2027ThankYouPromptGate.mayBegin(
+            todayYMD: "2027-01-01",
+            memory: Start2027ThankYouPromptStore.load(from: defaults)
+        ))
+
+        Start2027ThankYouPromptStore.markShown("2027-01-01", in: defaults)
+        XCTAssertFalse(Start2027ThankYouPromptGate.mayBegin(
+            todayYMD: "2027-01-01",
+            memory: Start2027ThankYouPromptStore.load(from: defaults)
+        ))
+        XCTAssertTrue(Start2027ThankYouPromptGate.mayBegin(
+            todayYMD: "2027-01-02",
+            memory: Start2027ThankYouPromptStore.load(from: defaults)
+        ))
+
+        Start2027ThankYouPromptStore.markDismissed("2027-01-02", in: defaults)
+        XCTAssertFalse(Start2027ThankYouPromptGate.mayBegin(
+            todayYMD: "2027-01-02",
+            memory: Start2027ThankYouPromptStore.load(from: defaults)
+        ))
+        Start2027ThankYouPromptStore.markStarted("2027-01-03", in: defaults)
+        XCTAssertFalse(Start2027ThankYouPromptGate.mayBegin(
+            todayYMD: "2027-01-03",
+            memory: Start2027ThankYouPromptStore.load(from: defaults)
+        ))
+        Start2027ThankYouPromptStore.markShown("not a day", in: defaults)
+        XCTAssertEqual(Start2027ThankYouPromptStore.load(from: defaults).shownYMD, "2027-01-01")
+    }
+
+    private func easternDate(
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int,
+        minute: Int,
+        zone: TimeZone
+    ) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar.date(from: DateComponents(
+            timeZone: zone,
+            year: year,
+            month: month,
+            day: day,
+            hour: hour,
+            minute: minute
+        ))!
+    }
+
+    private func pacificDate(
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int,
+        minute: Int
+    ) -> Date {
+        let pacific = TimeZone(identifier: "America/Los_Angeles")!
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = pacific
+        return calendar.date(from: DateComponents(
+            timeZone: pacific,
+            year: year,
+            month: month,
+            day: day,
+            hour: hour,
+            minute: minute
+        ))!
+    }
 }

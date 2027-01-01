@@ -243,3 +243,103 @@ enum SixFor2026HomePromptStore {
         return raw
     }
 }
+
+/// Ordinary Home ask that replaces the Six for '26 prompt after the challenge.
+///
+/// Starts on 2027-01-01 in America/New_York. Tapping it opens a blank composer
+/// with no campaign hint, prize, or challenge copy.
+struct Start2027ThankYouPromptContent: Equatable, Sendable {
+    var ask: String
+    var actionTitle: String
+    var dismissTitle: String
+
+    var accessibilityLabel: String {
+        [ask, actionTitle].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+enum Start2027ThankYouPrompt {
+    static let firstDayYMD = "2027-01-01"
+    static let timeZoneID = "America/New_York"
+    static let ask = "Start 2027 with a thank-you"
+    static let actionTitle = "Thank someone"
+    static let dismissTitle = "Not today"
+    static let analyticsSource = "start_2027_thank_you"
+
+    static var content: Start2027ThankYouPromptContent {
+        Start2027ThankYouPromptContent(
+            ask: ask,
+            actionTitle: actionTitle,
+            dismissTitle: dismissTitle
+        )
+    }
+
+    /// True from the first Eastern calendar day of 2027 onward.
+    static func isActive(todayYMD: String) -> Bool {
+        guard SixFor2026HomePrompt.isCalendarDay(todayYMD) else { return false }
+        return todayYMD >= firstDayYMD
+    }
+
+    static func isActive(date: Date, timeZone: TimeZone) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        let ymd = String(
+            format: "%04d-%02d-%02d",
+            parts.year ?? 0,
+            parts.month ?? 0,
+            parts.day ?? 0
+        )
+        return isActive(todayYMD: ymd)
+    }
+}
+
+/// One Home visit per Eastern day, same quieting as the December ask.
+enum Start2027ThankYouPromptGate {
+    static func mayBegin(
+        todayYMD: String,
+        memory: SixFor2026HomePromptMemory
+    ) -> Bool {
+        guard Start2027ThankYouPrompt.isActive(todayYMD: todayYMD) else { return false }
+        if memory.dismissedYMD == todayYMD { return false }
+        if memory.startedYMD == todayYMD { return false }
+        if memory.shownYMD == todayYMD { return false }
+        return true
+    }
+}
+
+enum Start2027ThankYouPromptStore {
+    static let shownKey = "start2027.homePrompt.shownYMD.v1"
+    static let dismissedKey = "start2027.homePrompt.dismissedYMD.v1"
+    static let startedKey = "start2027.homePrompt.startedYMD.v1"
+
+    static func load(from defaults: UserDefaults = .standard) -> SixFor2026HomePromptMemory {
+        SixFor2026HomePromptMemory(
+            shownYMD: ymd(defaults.string(forKey: shownKey)),
+            dismissedYMD: ymd(defaults.string(forKey: dismissedKey)),
+            startedYMD: ymd(defaults.string(forKey: startedKey))
+        )
+    }
+
+    static func markShown(_ ymd: String, in defaults: UserDefaults = .standard) {
+        write(ymd, key: shownKey, defaults: defaults)
+    }
+
+    static func markDismissed(_ ymd: String, in defaults: UserDefaults = .standard) {
+        write(ymd, key: dismissedKey, defaults: defaults)
+    }
+
+    static func markStarted(_ ymd: String, in defaults: UserDefaults = .standard) {
+        write(ymd, key: startedKey, defaults: defaults)
+    }
+
+    private static func write(_ ymd: String, key: String, defaults: UserDefaults) {
+        guard SixFor2026HomePrompt.isCalendarDay(ymd) else { return }
+        defaults.set(ymd, forKey: key)
+    }
+
+    private static func ymd(_ raw: String?) -> String? {
+        guard let raw, SixFor2026HomePrompt.isCalendarDay(raw) else { return nil }
+        return raw
+    }
+}
