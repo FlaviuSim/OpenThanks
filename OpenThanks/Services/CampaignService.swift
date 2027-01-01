@@ -288,14 +288,25 @@ final class CampaignService {
     /// Person named on the home card and the post-accept ask.
     /// Cycles the six prompts by calendar day so the ask changes before a public accept.
     /// Slot progress stays on `daysSent`. `promptForUI()` still returns the next open slot.
+    /// Nil outside the feed's inclusive start…end so Jan 1 cannot keep cycling December asks.
     func sixFor2026DailyPrompt(at date: Date = Date()) -> CampaignPrompt? {
         guard let feed, feed.isSixFor2026 else { return nil }
         let ymd = sixFor2026ClockYMD(at: date)
+        guard feed.contains(ymd: ymd) else { return nil }
         let seeds = feed.prompts.map {
             SixFor2026PromptSeed(day: $0.day, theme: $0.theme, prompt: $0.prompt)
         }
         guard let seed = SixFor2026HomePrompt.seed(onYMD: ymd, prompts: seeds) else { return nil }
         return feed.prompt(day: seed.day)
+    }
+
+    /// Eastern calendar day for Home prompts. DEBUG preview date wins when set.
+    func homeClockYMD(at date: Date = Date()) -> String {
+        #if DEBUG
+        if let debugDateYMD { return debugDateYMD }
+        #endif
+        let zone = TimeZone(identifier: CampaignFeed.fallbackTimeZoneID) ?? .current
+        return CampaignDayWindow.ymd(for: date, timeZone: zone)
     }
 
     func sixFor2026TodayYMD(at date: Date = Date()) -> String? {

@@ -125,3 +125,50 @@ struct SixFor2026HomePromptCard: View {
         .accessibilityElement(children: .contain)
     }
 }
+
+/// Ordinary post-challenge Home ask. Opens a blank composer with no campaign chrome.
+struct Start2027ThankYouPromptCard: View {
+    var content: Start2027ThankYouPromptContent
+    var onThank: () -> Void
+    var onDismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(content.ask)
+                .font(Theme.display(22, weight: .semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Button(action: onThank) {
+                Text(content.actionTitle)
+                    .font(Theme.body(15, weight: .semibold))
+                    .foregroundStyle(Theme.onPrimary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Theme.ctaGradient, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens a blank thank-you note")
+
+            Button(action: onDismiss) {
+                Text(content.dismissTitle)
+                    .font(Theme.body(13, weight: .medium))
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Theme.surface)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Theme.primary.opacity(0.35), lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(content.accessibilityLabel)
+    }
+}
